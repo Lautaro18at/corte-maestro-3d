@@ -1,0 +1,3790 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CORTE MAESTRO 3D: Taller & Jardinería</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #060911;
+      font-family: 'Inter', sans-serif;
+    }
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+    .arcade-title {
+      font-family: 'Fredoka', sans-serif;
+      letter-spacing: 0.03em;
+      text-shadow: 0 3px 0 #060911, 0 6px 18px rgba(0, 0, 0, 0.9);
+      -webkit-text-stroke: 1.4px #060911;
+    }
+    .arcade-number {
+      font-family: 'Fredoka', sans-serif;
+      text-shadow: 0 4px 0 #052e16, 0 8px 24px rgba(0, 0, 0, 0.92);
+      -webkit-text-stroke: 2.2px #052e16;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 7px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.6);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(132, 204, 22, 0.55);
+      border-radius: 9999px;
+    }
+    @keyframes modalPop {
+      0% { transform: scale(0.94) translateY(8px); opacity: 0; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    .animate-modal {
+      animation: modalPop 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .keycap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 22px;
+      padding: 0 6px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #f8fafc;
+      background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+      border: 1px solid #64748b;
+      border-bottom-width: 3px;
+      border-radius: 6px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
+    }
+    input[type="range"] {
+      accent-color: #84cc16;
+    }
+  </style>
+</head>
+<body class="text-white">
+
+  <!-- Lienzo WebGL Principal -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Mira central FPS -->
+  <div id="crosshair" class="hidden fixed inset-0 z-20 pointer-events-none flex items-center justify-center">
+    <div id="crosshair-ring" class="w-5 h-5 rounded-full border border-white/40 flex items-center justify-center transition-all duration-100">
+      <div id="crosshair-dot" class="w-1.5 h-1.5 rounded-full bg-white shadow"></div>
+    </div>
+  </div>
+
+  <!-- Aviso contextual al apuntar a objetos interactivos (Pizarrón, Banco, Bidón, Basura, Radio) -->
+  <div id="interact-prompt" class="hidden fixed top-1/2 left-1/2 -translate-x-1/2 translate-y-7 z-20 pointer-events-none">
+    <div class="bg-slate-950/90 backdrop-blur-md border border-amber-400/75 px-4 py-2 rounded-2xl shadow-2xl flex items-center gap-2 text-sm font-bold text-amber-200">
+      <span class="keycap">E</span> <span id="interact-prompt-text">Interactuar</span>
+    </div>
+  </div>
+
+  <!-- PANTALLA DE PAUSA / INICIO / AJUSTES GRÁFICOS -->
+  <div id="pause-overlay" class="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-6">
+    <div class="max-w-2xl w-full bg-slate-900/95 border-2 border-lime-400/50 rounded-3xl p-7 shadow-2xl animate-modal">
+      <div class="flex items-center justify-between gap-4 border-b border-slate-800 pb-5 mb-5">
+        <div class="flex items-center gap-4">
+          <div class="w-14 h-14 rounded-2xl bg-lime-400/15 border border-lime-400/40 flex items-center justify-center text-3xl shrink-0">
+            🌿
+          </div>
+          <div>
+            <h1 class="arcade-title text-3xl sm:text-4xl font-bold text-lime-400 leading-none">CORTE MAESTRO 3D</h1>
+            <div class="text-xs font-extrabold uppercase tracking-widest text-emerald-300/85 mt-1">
+              Taller & Jardinería • Edición PC AAA
+            </div>
+          </div>
+        </div>
+        <span class="px-3 py-1 rounded-full bg-emerald-950 border border-emerald-500/40 text-emerald-300 text-xs font-extrabold">
+          Three.js r160 PBR
+        </span>
+      </div>
+
+      <p class="text-slate-300 text-sm mb-5 leading-relaxed">
+        Bienvenido a <b class="text-white">Taller El Maestro</b>. Elegí contratos en el pizarrón de tu garaje, cortá el <span class="text-lime-300 font-bold">100.0% exacto</span> de cada propiedad, cuidá los canteros de flores, juntá ramas/residuos y mejorá tu máquina hasta la <span class="text-amber-300 font-bold">Apex X-900 Láser</span>.
+      </p>
+
+      <!-- Controles PC -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs bg-slate-950/80 p-3.5 rounded-2xl border border-slate-800 mb-5">
+        <div class="flex items-center gap-2"><span class="keycap">WASD</span> <span class="text-slate-300">Caminar</span></div>
+        <div class="flex items-center gap-2"><span class="keycap">SHIFT</span> <span class="text-slate-300">Esprintar</span></div>
+        <div class="flex items-center gap-2"><span class="keycap">ESPACIO</span> <span class="text-slate-300">Saltar</span></div>
+        <div class="flex items-center gap-2"><span class="keycap">CLICK</span> <span class="text-slate-300">Acelerar RPM</span></div>
+        <div class="flex items-center gap-2"><span class="keycap">E</span> <span class="text-slate-300">Usar / Juntar</span></div>
+        <div class="flex items-center gap-2"><span class="keycap">B</span> <span class="text-slate-300">Banco Mejoras</span></div>
+        <div class="flex items-center gap-2"><span class="keycap">P</span> <span class="text-slate-300">Pizarrón Casas</span></div>
+        <div class="flex items-center gap-2"><span class="keycap">R</span> <span class="text-slate-300">Radar Pasto</span></div>
+        <div class="flex items-center gap-2"><span class="keycap">M</span> <span class="text-slate-300">Radio Taller</span></div>
+      </div>
+
+      <!-- Ajustes Gráficos, Sensibilidad y Volumen -->
+      <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-4 mb-6 space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-slate-300">Calidad Gráfica PBR</span>
+          <div class="flex gap-1.5" id="quality-buttons">
+            <button data-quality="medium" class="quality-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700 cursor-pointer">Medio</button>
+            <button data-quality="high" class="quality-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700 cursor-pointer">Alto</button>
+            <button data-quality="ultra" class="quality-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-lime-400 text-slate-950 border border-lime-300 cursor-pointer">Ultra</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-400 font-semibold">Sensibilidad Mouse</span>
+              <span id="lbl-sens" class="text-lime-300 font-bold">1.0x</span>
+            </div>
+            <input id="slider-sens" type="range" min="0.3" max="2.5" step="0.1" value="1.0" class="w-full cursor-pointer" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-400 font-semibold">Volumen Maestro</span>
+              <span id="lbl-vol" class="text-lime-300 font-bold">80%</span>
+            </div>
+            <input id="slider-vol" type="range" min="0" max="1" step="0.05" value="0.8" class="w-full cursor-pointer" />
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <button id="btn-play-resume" class="flex-1 py-4 px-6 rounded-2xl bg-gradient-to-b from-lime-400 to-emerald-600 hover:from-lime-300 hover:to-emerald-500 active:scale-99 text-slate-950 font-black text-base sm:text-lg shadow-lg shadow-emerald-600/30 transition cursor-pointer">
+          ENTRAR AL JUEGO (BLOQUEAR MOUSE)
+        </button>
+        <button id="btn-reset-save" class="py-4 px-4 rounded-2xl bg-slate-800 hover:bg-red-950/80 text-slate-400 hover:text-red-300 border border-slate-700 hover:border-red-500/40 text-xs font-bold transition cursor-pointer" title="Reiniciar partida">
+          🗑️ Reiniciar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HUD PRINCIPAL -->
+  <div id="hud-layer" class="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-4 sm:p-5">
+
+    <!-- FILA SUPERIOR -->
+    <div class="w-full flex items-start justify-between gap-4">
+
+      <!-- Columna Izquierda: Dinero, Equipo, Combustible y Filo -->
+      <div class="flex flex-col gap-2 w-64">
+        <div class="flex items-center gap-3 bg-slate-950/85 backdrop-blur-md border border-emerald-400/40 px-4 py-2.5 rounded-2xl shadow-xl">
+          <span class="text-2xl">💵</span>
+          <div>
+            <div class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300/80">Capital Taller</div>
+            <div id="hud-money" class="text-2xl font-black text-emerald-300">$0.00</div>
+          </div>
+        </div>
+
+        <div class="bg-slate-950/80 backdrop-blur-md border border-slate-700/80 p-3 rounded-2xl shadow-xl space-y-2 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400 font-semibold">Máquina:</span>
+            <span id="hud-tool-tier" class="font-extrabold text-amber-300">Chispa 25cc</span>
+          </div>
+
+          <!-- Medidor de Combustible -->
+          <div>
+            <div class="flex justify-between text-[11px] mb-1">
+              <span class="text-slate-300 font-bold">⛽ Combustible</span>
+              <span id="hud-fuel-pct" class="font-extrabold text-amber-300">100%</span>
+            </div>
+            <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden border border-slate-700">
+              <div id="hud-fuel-bar" class="h-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-100" style="width: 100%"></div>
+            </div>
+          </div>
+
+          <!-- Medidor de Filo de Cuchilla -->
+          <div>
+            <div class="flex justify-between text-[11px] mb-1">
+              <span class="text-slate-300 font-bold">🗡️ Filo Cuchilla</span>
+              <span id="hud-sharp-pct" class="font-extrabold text-sky-300">100%</span>
+            </div>
+            <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden border border-slate-700">
+              <div id="hud-sharp-bar" class="h-full bg-gradient-to-r from-sky-500 to-cyan-300 transition-all duration-100" style="width: 100%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Contratos Secundarios del Nivel -->
+        <div id="secondary-quests-box" class="hidden bg-slate-950/80 backdrop-blur-md border border-slate-700/80 p-3 rounded-2xl shadow-xl text-xs space-y-1.5">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">Objetivos Extra</div>
+          <div id="quest-flowers" class="flex items-center justify-between text-emerald-300">
+            <span>🌸 Sin dañar flores</span>
+            <span class="font-bold">OK</span>
+          </div>
+          <div id="quest-trash" class="flex items-center justify-between text-slate-300">
+            <span>🗑️ Residuos recogidos</span>
+            <span id="quest-trash-count" class="font-bold">0/0</span>
+          </div>
+          <div id="quest-time" class="flex items-center justify-between text-sky-300">
+            <span>⏱️ Tiempo objetivo</span>
+            <span id="quest-time-val" class="font-bold">00:00</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Centro: Contador Gigante de Pasto Restante -->
+      <div id="grass-counter-box" class="hidden flex-col items-center text-center">
+        <div id="level-subtitle" class="text-xs font-extrabold uppercase tracking-widest text-white bg-slate-950/85 px-4 py-1 rounded-full border border-white/15 mb-1 shadow">
+          NIVEL 1 • CASITA DE BARRIO
+        </div>
+        <div class="arcade-title text-2xl font-extrabold text-white tracking-wide leading-none">
+          PASTO RESTANTE
+        </div>
+        <div id="hud-grass-left" class="arcade-number text-5xl sm:text-6xl font-black text-lime-300 leading-none my-1">
+          0
+        </div>
+        <div class="flex items-center gap-2.5 mt-1">
+          <div class="w-64 sm:w-72 h-3.5 bg-slate-950/90 rounded-full p-0.5 border border-white/25 shadow-inner overflow-hidden">
+            <div id="hud-progress-bar" class="h-full rounded-full bg-gradient-to-r from-lime-400 to-emerald-400 transition-all duration-100" style="width: 0%"></div>
+          </div>
+          <span id="hud-progress-pct" class="text-xs font-black text-white bg-slate-950/85 px-2 py-0.5 rounded-lg border border-white/15">0.0%</span>
+        </div>
+        <div id="hud-rpm-pill" class="mt-2 px-3 py-0.5 rounded-full bg-slate-950/80 border border-slate-700 text-[11px] font-bold text-slate-300">
+          Motor en Ralentí • Mantené <span class="text-amber-300">CLICK IZQ</span> para acelerar
+        </div>
+      </div>
+
+      <!-- Banner Garaje -->
+      <div id="garage-hint-box" class="flex flex-col items-center text-center max-w-md">
+        <div class="bg-slate-950/85 backdrop-blur-md border border-amber-400/50 px-5 py-3 rounded-2xl shadow-xl">
+          <div class="text-sm font-extrabold text-amber-300">🏠 TALLER EL MAESTRO • GARAJE</div>
+          <div class="text-xs text-slate-300 mt-1 leading-relaxed">
+            Mirá el <b class="text-white">Pizarrón</b> (<span class="keycap">E</span> / <span class="keycap">P</span>) para elegir entre 8 contratos o usá el <b class="text-lime-300">Banco de Mejoras</b> (<span class="keycap">B</span>).
+          </div>
+        </div>
+      </div>
+
+      <!-- Columna Derecha: Atajos Rápidos -->
+      <div class="flex flex-col items-end gap-2">
+        <div class="flex items-center gap-2 bg-slate-950/85 backdrop-blur-md border border-slate-700/80 px-3.5 py-2 rounded-2xl shadow-xl text-xs font-bold">
+          <span class="keycap">B</span>
+          <span class="text-lime-300">Banco Mejoras</span>
+          <span id="upgrade-badge" class="hidden w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
+        </div>
+        <div class="flex items-center gap-2 bg-slate-950/85 backdrop-blur-md border border-slate-700/80 px-3.5 py-2 rounded-2xl shadow-xl text-xs font-bold">
+          <span class="keycap">P</span>
+          <span class="text-amber-300">Pizarrón (8 Niveles)</span>
+        </div>
+        <div id="hud-radar-chip" class="hidden items-center gap-2 bg-slate-950/90 backdrop-blur-md border border-amber-400/70 px-3.5 py-2 rounded-2xl shadow-xl text-xs font-bold animate-pulse">
+          <span class="keycap">R</span>
+          <span class="text-amber-300">Radar Últimas Matas</span>
+        </div>
+        <div class="flex items-center gap-2 bg-slate-950/85 backdrop-blur-md border border-slate-700/80 px-3.5 py-2 rounded-2xl shadow-xl text-xs font-bold">
+          <span class="keycap">M</span>
+          <span id="hud-radio-label" class="text-sky-300">Radio Taller: ON</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- FILA INFERIOR -->
+    <div class="w-full flex items-end justify-between text-xs text-slate-300">
+      <div class="bg-slate-950/75 backdrop-blur-sm border border-white/10 px-3.5 py-2 rounded-xl flex items-center gap-3">
+        <span><span class="keycap">WASD</span> Mover</span>
+        <span><span class="keycap">SHIFT</span> Correr</span>
+        <span><span class="keycap">ESPACIO</span> Saltar</span>
+        <span><span class="keycap">ESC</span> Pausa / Ajustes</span>
+      </div>
+      <div id="hud-efficiency-chip" class="hidden bg-slate-950/80 backdrop-blur-sm border border-white/10 px-3.5 py-2 rounded-xl font-semibold text-lime-300">
+        Radio: 0.80m • Pago: $0.10/mata
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PIZARRÓN DE CONTRATOS (8 NIVELES) -->
+  <div id="modal-board" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-6">
+    <div class="w-full max-w-3xl bg-slate-900 border-2 border-amber-400/50 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[88vh] animate-modal">
+      <div class="bg-gradient-to-r from-emerald-950 via-teal-950 to-emerald-950 border-b border-amber-400/30 p-5 flex items-center justify-between">
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-widest text-amber-300">Pizarrón de Taller El Maestro</div>
+          <h2 class="arcade-title text-3xl font-bold text-white">CONTRATOS DE JARDINERÍA (8 NIVELES)</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-go-garage-from-modal" class="hidden px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold text-xs border border-amber-400/40 cursor-pointer">
+            🏠 Volver al Garaje
+          </button>
+          <button id="btn-close-board" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-lg flex items-center justify-center border border-slate-600 cursor-pointer">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <div id="houses-list" class="p-5 space-y-3 overflow-y-auto custom-scroll"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: BANCO DE MEJORAS Y MANTENIMIENTO -->
+  <div id="modal-upgrades" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-6">
+    <div class="w-full max-w-3xl bg-slate-900 border-2 border-lime-400/50 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[88vh] animate-modal">
+      <div class="bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 border-b border-lime-400/30 p-5 flex items-center justify-between">
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-widest text-lime-300">Banco de Trabajo & Maquinaria</div>
+          <h2 class="arcade-title text-3xl font-bold text-white">MEJORAR DESMALEZADORA</h2>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="bg-slate-950/90 border border-emerald-400/40 px-4 py-1.5 rounded-xl text-right">
+            <div class="text-[10px] text-emerald-300/80 font-bold">CAPITAL</div>
+            <div id="modal-money" class="text-lg font-black text-emerald-300">$0.00</div>
+          </div>
+          <button id="btn-close-upgrades" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-lg flex items-center justify-center border border-slate-600 cursor-pointer">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <!-- Barra rápida de Mantenimiento (Afilado y Tanque) -->
+      <div class="bg-slate-950/80 border-b border-slate-800 px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="text-xs text-slate-300">
+          <span class="font-bold text-white">Mantenimiento rápido:</span> Afilá cuchillas desgastadas por piedras o llená el tanque antes de salir.
+        </div>
+        <div class="flex gap-2">
+          <button id="btn-sharpen-blades" class="px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-400/40 text-xs font-extrabold cursor-pointer">
+            🗡️ Afilar Cuchillas ($5.00)
+          </button>
+          <button id="btn-refill-garage" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/40 text-xs font-extrabold cursor-pointer">
+            ⛽ Llenar Tanque (Gratis)
+          </button>
+        </div>
+      </div>
+
+      <div id="upgrades-list" class="p-5 space-y-3 overflow-y-auto custom-scroll"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONTRATO COMPLETADO AL 100.0% -->
+  <div id="modal-complete" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-6">
+    <div class="w-full max-w-lg bg-slate-900 border-2 border-lime-400 rounded-3xl p-7 text-center shadow-2xl animate-modal">
+      <div class="text-5xl mb-2">🏆</div>
+      <div class="text-xs font-extrabold uppercase tracking-widest text-lime-300">100.0% Exacto • 0 Matas Restantes</div>
+      <h2 id="complete-title" class="arcade-title text-3xl font-bold text-white mt-1 mb-2">¡CONTRATO COMPLETADO!</h2>
+      <p class="text-slate-300 text-sm mb-4">
+        Dejaste el terreno impecable hasta la última brizna de pasto.
+      </p>
+
+      <div id="complete-breakdown" class="bg-slate-950/85 border border-emerald-400/35 rounded-2xl p-4 mb-6 text-left space-y-2 text-xs">
+        <div class="flex justify-between">
+          <span class="text-slate-300">Pago base del contrato:</span>
+          <span id="comp-base" class="font-bold text-white">+$0.00</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-300">🌸 Bono Corte Impecable (sin dañar flores):</span>
+          <span id="comp-flowers" class="font-bold text-emerald-300">+$0.00</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-300">🗑️ Bono Limpieza Total de residuos:</span>
+          <span id="comp-trash" class="font-bold text-emerald-300">+$0.00</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-300">⏱️ Bono Contrarreloj:</span>
+          <span id="comp-time" class="font-bold text-sky-300">+$0.00</span>
+        </div>
+        <div class="border-t border-slate-800 pt-2 flex justify-between text-base">
+          <span class="font-extrabold text-white">TOTAL COBRADO:</span>
+          <span id="complete-bonus" class="font-black text-emerald-300">+$0.00</span>
+        </div>
+      </div>
+
+      <div class="flex gap-3">
+        <button id="btn-complete-garage" class="flex-1 py-3.5 px-4 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm border border-slate-600 cursor-pointer">
+          🏠 Volver al Taller
+        </button>
+        <button id="btn-complete-next" class="flex-1 py-3.5 px-4 rounded-2xl bg-gradient-to-b from-lime-400 to-emerald-600 hover:from-lime-300 hover:to-emerald-500 text-slate-950 font-black text-sm shadow-lg cursor-pointer">
+          Siguiente Contrato ➡️
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast flotante -->
+  <div id="toast-msg" class="fixed bottom-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200 bg-slate-950/95 border border-lime-400/75 text-lime-300 font-bold text-sm px-5 py-2.5 rounded-full shadow-2xl">
+    Notificación
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    /**
+     * =========================================================================
+     * CORTE MAESTRO 3D: TALLER & JARDINERÍA (EDICIÓN PC AAA)
+     * =========================================================================
+     */
+
+    // -------------------------------------------------------------------------
+    // 1. DEFINICIÓN DE LOS 8 NIVELES Y CONTRATOS EXPANDIDOS
+    // -------------------------------------------------------------------------
+    const LEVELS_CONFIG = [
+      {
+        id: 1,
+        name: "1. Casita de Barrio",
+        shortName: "NIVEL 1 • CASITA DE BARRIO",
+        desc: "Patio delantero y lateral de una casita familiar. Ideal para empezar.",
+        yardWidth: 18,
+        yardDepth: 18,
+        grassCount: 560,
+        weedRatio: 0.0,
+        trashCount: 0,
+        flowerBeds: 0,
+        rockCount: 0,
+        parTime: 95,
+        completionBonus: 40.0,
+        style: "cottage",
+        wallColor: 0xf5efe6,
+        roofColor: 0x9a3412,
+        hasPool: false,
+        treeCount: 10
+      },
+      {
+        id: 2,
+        name: "2. Chalet Suburbano",
+        shortName: "NIVEL 2 • CHALET SUBURBANO",
+        desc: "Jardín con pérgola de madera, canteros de flores y primeros cardos altos.",
+        yardWidth: 26,
+        yardDepth: 25,
+        grassCount: 1200,
+        weedRatio: 0.14,
+        trashCount: 3,
+        flowerBeds: 2,
+        rockCount: 2,
+        parTime: 145,
+        completionBonus: 105.0,
+        style: "suburban",
+        wallColor: 0xe2e8f0,
+        roofColor: 0x334155,
+        hasPool: false,
+        treeCount: 14
+      },
+      {
+        id: 3,
+        name: "3. Quinta con Pileta",
+        shortName: "NIVEL 3 • QUINTA CON PILETA",
+        desc: "Parque con piscina cristalina, quincho con parrilla, ramas caídas y maleza.",
+        yardWidth: 34,
+        yardDepth: 32,
+        grassCount: 2200,
+        weedRatio: 0.22,
+        trashCount: 5,
+        flowerBeds: 3,
+        rockCount: 4,
+        parTime: 200,
+        completionBonus: 240.0,
+        style: "quinta",
+        wallColor: 0xfef3c7,
+        roofColor: 0x7c2d12,
+        hasPool: true,
+        treeCount: 18
+      },
+      {
+        id: 4,
+        name: "4. Cancha de Fútbol 5 Barrial",
+        shortName: "NIVEL 4 • CANCHA DE FÚTBOL 5",
+        desc: "Cortá el césped crecido del potrero y revelá las líneas blancas de cal.",
+        yardWidth: 42,
+        yardDepth: 28,
+        grassCount: 3600,
+        weedRatio: 0.18,
+        trashCount: 6,
+        flowerBeds: 0,
+        rockCount: 0,
+        parTime: 230,
+        completionBonus: 440.0,
+        style: "soccer",
+        wallColor: 0xffffff,
+        roofColor: 0x1e293b,
+        hasPool: false,
+        treeCount: 16
+      },
+      {
+        id: 5,
+        name: "5. Parque Municipal San Martín",
+        shortName: "NIVEL 5 • PARQUE MUNICIPAL",
+        desc: "Plaza pública con fuente central, senderos de adoquines, bancos y cardos.",
+        yardWidth: 48,
+        yardDepth: 46,
+        grassCount: 5400,
+        weedRatio: 0.28,
+        trashCount: 8,
+        flowerBeds: 4,
+        rockCount: 6,
+        parTime: 300,
+        completionBonus: 780.0,
+        style: "park",
+        wallColor: 0xf8fafc,
+        roofColor: 0x0f766e,
+        hasPool: false,
+        treeCount: 24
+      },
+      {
+        id: 6,
+        name: "6. Residencia Moderna Minimalista",
+        shortName: "NIVEL 6 • RESIDENCIA MODERNA",
+        desc: "Arquitectura de 2 plantas con deck, piscina infinita y jardines ornamentales.",
+        yardWidth: 54,
+        yardDepth: 52,
+        grassCount: 7800,
+        weedRatio: 0.24,
+        trashCount: 6,
+        flowerBeds: 5,
+        rockCount: 6,
+        parTime: 350,
+        completionBonus: 1350.0,
+        style: "modern",
+        wallColor: 0xffffff,
+        roofColor: 0x1e293b,
+        hasPool: true,
+        treeCount: 26
+      },
+      {
+        id: 7,
+        name: "7. Club de Golf - Hoyo 18",
+        shortName: "NIVEL 7 • CLUB DE GOLF HOYO 18",
+        desc: "Fairway profesional con bunkers de arena, laguna y bandera final.",
+        yardWidth: 66,
+        yardDepth: 58,
+        grassCount: 11500,
+        weedRatio: 0.16,
+        trashCount: 5,
+        flowerBeds: 2,
+        rockCount: 5,
+        parTime: 420,
+        completionBonus: 2300.0,
+        style: "golf",
+        wallColor: 0xf8fafc,
+        roofColor: 0x14532d,
+        hasPool: false,
+        treeCount: 30
+      },
+      {
+        id: 8,
+        name: "8. Mansión Colonial Villa Esmeralda",
+        shortName: "NIVEL 8 • MANSIÓN VILLA ESMERALDA",
+        desc: "Gran mansión con columnas blancas, fuentes gemelas y más de 16,000 matas.",
+        yardWidth: 74,
+        yardDepth: 70,
+        grassCount: 16200,
+        weedRatio: 0.26,
+        trashCount: 10,
+        flowerBeds: 6,
+        rockCount: 8,
+        parTime: 520,
+        completionBonus: 4200.0,
+        style: "mansion",
+        wallColor: 0xffffff,
+        roofColor: 0x334155,
+        hasPool: false,
+        treeCount: 36
+      }
+    ];
+
+    const MACHINE_TIERS = [
+      {
+        tier: 1,
+        name: "Bordeadora Chispa 25cc",
+        desc: "Cabezal de tanza doble nylon. Liviana para pasto fino, requiere 2 pasadas en maleza."
+      },
+      {
+        tier: 2,
+        name: "Desmalezadora Toro 35cc",
+        desc: "Cuchilla recta de acero templado con protector reforzado y mayor torque."
+      },
+      {
+        tier: 3,
+        name: "Cortadora Viper 45cc Tri-Blade",
+        desc: "Disco de 3 aspas biseladas y manillar ergonómico tipo bicicleta."
+      },
+      {
+        tier: 4,
+        name: "Segadora Titan 55cc Pro-Quad",
+        desc: "Rotor industrial de 4 cuchillas dentadas con faros LED frontales."
+      },
+      {
+        tier: 5,
+        name: "Podadora Hidráulica Apex X-900",
+        desc: "Doble rotor contra-rotativo de titanio con guía láser verde de precisión."
+      }
+    ];
+
+    const UPGRADES_CONFIG = [
+      {
+        id: "machine",
+        title: "Modelo de Desmalezadora y Cuchillas",
+        icon: "🗡️",
+        desc: "Evoluciona el chasis 3D completo, ancho de corte y capacidad para cortar maleza de 1 pasada.",
+        maxLevel: 5,
+        baseCost: 45,
+        costMult: 2.55,
+        getStatText: (lvl) => `${MACHINE_TIERS[lvl - 1].name} • Radio ${(0.82 + (lvl - 1) * 0.38).toFixed(2)}m`
+      },
+      {
+        id: "engine",
+        title: "Potencia Motor 2T & RPM",
+        icon: "⚡",
+        desc: "Sube las revoluciones al acelerar con Click Izquierdo y evita frenarte en pasto denso.",
+        maxLevel: 6,
+        baseCost: 30,
+        costMult: 2.15,
+        getStatText: (lvl) => `${100 + (lvl - 1) * 28}% Torque / Velocidad de triturado`
+      },
+      {
+        id: "tank",
+        title: "Tanque de Combustible & Eficiencia",
+        icon: "⛽",
+        desc: "Aumenta la autonomía del tanque translúcido y reduce el consumo de mezcla.",
+        maxLevel: 5,
+        baseCost: 25,
+        costMult: 2.05,
+        getStatText: (lvl) => `Autonomía +${(lvl - 1) * 35}% • Filo más resistente`
+      },
+      {
+        id: "mobility",
+        title: "Botas Reforzadas (Velocidad)",
+        icon: "👢",
+        desc: "Permite caminar y esprintar mucho más rápido por parques y mansiones.",
+        maxLevel: 5,
+        baseCost: 28,
+        costMult: 2.1,
+        getStatText: (lvl) => `${(4.7 + (lvl - 1) * 0.75).toFixed(2)} m/s velocidad base`
+      },
+      {
+        id: "tariff",
+        title: "Reputación & Tarifa ($ / Mata)",
+        icon: "💰",
+        desc: "Multiplica el valor cobrado por cada mata de césped, cardo y residuo recogido.",
+        maxLevel: 6,
+        baseCost: 35,
+        costMult: 2.3,
+        getStatText: (lvl) => `$${(0.08 * Math.pow(1.48, lvl - 1)).toFixed(2)}/mata • $${(0.24 * Math.pow(1.48, lvl - 1)).toFixed(2)}/cardo`
+      }
+    ];
+
+    // -------------------------------------------------------------------------
+    // 2. PERSISTENCIA Y CONFIGURACIÓN DE USUARIO
+    // -------------------------------------------------------------------------
+    const SAVE_KEY = "corte_maestro_3d_taller_r160_v1";
+
+    const defaultState = {
+      money: 0,
+      unlockedLevel: 1,
+      completedLevels: {},
+      fuel: 100,
+      sharpness: 100,
+      upgrades: {
+        machine: 1,
+        engine: 1,
+        tank: 1,
+        mobility: 1,
+        tariff: 1
+      },
+      settings: {
+        quality: "ultra",
+        sensitivity: 1.0,
+        volume: 0.8,
+        radioOn: true
+      }
+    };
+
+    let gameState = loadGameState();
+
+    function loadGameState() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return JSON.parse(JSON.stringify(defaultState));
+        const p = JSON.parse(raw);
+        return {
+          money: typeof p.money === "number" ? p.money : 0,
+          unlockedLevel: typeof p.unlockedLevel === "number" ? p.unlockedLevel : 1,
+          completedLevels: p.completedLevels || {},
+          fuel: typeof p.fuel === "number" ? p.fuel : 100,
+          sharpness: typeof p.sharpness === "number" ? p.sharpness : 100,
+          upgrades: {
+            machine: p.upgrades?.machine || 1,
+            engine: p.upgrades?.engine || 1,
+            tank: p.upgrades?.tank || 1,
+            mobility: p.upgrades?.mobility || 1,
+            tariff: p.upgrades?.tariff || 1
+          },
+          settings: {
+            quality: p.settings?.quality || "ultra",
+            sensitivity: typeof p.settings?.sensitivity === "number" ? p.settings.sensitivity : 1.0,
+            volume: typeof p.settings?.volume === "number" ? p.settings.volume : 0.8,
+            radioOn: typeof p.settings?.radioOn === "boolean" ? p.settings.radioOn : true
+          }
+        };
+      } catch (e) {
+        return JSON.parse(JSON.stringify(defaultState));
+      }
+    }
+
+    function saveGameState() {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(gameState));
+      } catch (e) {}
+    }
+
+    function getCutRadius(isBoosting = false) {
+      const base = 0.82 + (gameState.upgrades.machine - 1) * 0.38;
+      return isBoosting ? base * 1.15 : base;
+    }
+
+    function getBladeRPM(isBoosting = false) {
+      const base = 15 + (gameState.upgrades.engine - 1) * 5.5;
+      const fuelFactor = gameState.fuel > 0 ? 1.0 : 0.45;
+      return (isBoosting ? base * 1.65 : base) * fuelFactor;
+    }
+
+    function getCuttingSlowdown() {
+      const engineFactor = Math.min(0.97, 0.56 + (gameState.upgrades.engine - 1) * 0.08);
+      const sharpFactor = 0.78 + (gameState.sharpness / 100) * 0.22;
+      return engineFactor * sharpFactor;
+    }
+
+    function getBaseMoveSpeed() {
+      return 4.7 + (gameState.upgrades.mobility - 1) * 0.75;
+    }
+
+    function getMoneyPerTuft() {
+      return Number((0.08 * Math.pow(1.48, gameState.upgrades.tariff - 1)).toFixed(3));
+    }
+
+    function getUpgradeCost(upg) {
+      const lvl = gameState.upgrades[upg.id];
+      return Math.round(upg.baseCost * Math.pow(upg.costMult, lvl - 1));
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. MOTOR DE AUDIO PROCEDURAL WEB AUDIO API (MOTOR 2T + RADIO LO-FI + FX)
+    // -------------------------------------------------------------------------
+    class ProceduralAudio {
+      constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.motorOsc = null;
+        this.motorSubOsc = null;
+        this.motorGain = null;
+        this.initialized = false;
+        this.radioInterval = null;
+        this.chordStep = 0;
+      }
+
+      init() {
+        if (this.initialized) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = gameState.settings.volume;
+          this.masterGain.connect(this.ctx.destination);
+
+          // Motor 2 tiempos con armónico grave + agudo filtrado
+          this.motorOsc = this.ctx.createOscillator();
+          this.motorSubOsc = this.ctx.createOscillator();
+          this.motorGain = this.ctx.createGain();
+          const filter = this.ctx.createBiquadFilter();
+
+          this.motorOsc.type = "sawtooth";
+          this.motorOsc.frequency.value = 58;
+          this.motorSubOsc.type = "triangle";
+          this.motorSubOsc.frequency.value = 29;
+
+          filter.type = "lowpass";
+          filter.frequency.value = 260;
+
+          this.motorGain.gain.value = 0;
+          this.motorOsc.connect(filter);
+          this.motorSubOsc.connect(filter);
+          filter.connect(this.motorGain);
+          this.motorGain.connect(this.masterGain);
+
+          this.motorOsc.start();
+          this.motorSubOsc.start();
+          this.initialized = true;
+          this.startRadioLoop();
+        } catch (e) {}
+      }
+
+      resume() {
+        if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
+      }
+
+      setVolume(val) {
+        gameState.settings.volume = val;
+        if (this.masterGain && this.ctx) {
+          this.masterGain.gain.setTargetAtTime(val, this.ctx.currentTime, 0.04);
+        }
+      }
+
+      updateMotor(active, boosting, cutting) {
+        if (!this.initialized || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        if (!active) {
+          this.motorGain.gain.setTargetAtTime(0, now, 0.08);
+          return;
+        }
+        const fuelMult = gameState.fuel > 0 ? 1.0 : 0.62;
+        const baseFreq = (54 + gameState.upgrades.engine * 6) * fuelMult;
+        const targetFreq = boosting
+          ? baseFreq + 44 + (cutting ? 14 : 0) + Math.random() * 8
+          : cutting
+          ? baseFreq + 22 + Math.random() * 6
+          : baseFreq + Math.sin(now * 18) * 2.5;
+        const targetGain = boosting ? 0.065 : cutting ? 0.045 : 0.022;
+
+        this.motorOsc.frequency.setTargetAtTime(targetFreq, now, 0.05);
+        this.motorSubOsc.frequency.setTargetAtTime(targetFreq * 0.5, now, 0.05);
+        this.motorGain.gain.setTargetAtTime(targetGain, now, 0.06);
+      }
+
+      playCutCrunch(isWeed = false) {
+        if (!this.initialized || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = isWeed ? "sawtooth" : "triangle";
+        osc.frequency.setValueAtTime((isWeed ? 240 : 380) + Math.random() * 160, now);
+        osc.frequency.exponentialRampToValueAtTime(95, now + 0.055);
+        gain.gain.setValueAtTime(isWeed ? 0.06 : 0.04, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.06);
+      }
+
+      playRockClang() {
+        if (!this.initialized || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(920, now);
+        osc.frequency.exponentialRampToValueAtTime(310, now + 0.14);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.16);
+      }
+
+      playFlowerPenalty() {
+        if (!this.initialized || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.linearRampToValueAtTime(110, now + 0.22);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      }
+
+      playPickup() {
+        if (!this.initialized || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        [587.33, 880].forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now + i * 0.06);
+          gain.gain.setValueAtTime(0.09, now + i * 0.06);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.15);
+          osc.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start(now + i * 0.06);
+          osc.stop(now + i * 0.06 + 0.16);
+        });
+      }
+
+      playUpgrade() {
+        if (!this.initialized || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(f, now + i * 0.055);
+          g.gain.setValueAtTime(0.09, now + i * 0.055);
+          g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.055 + 0.18);
+          osc.connect(g);
+          g.connect(this.masterGain);
+          osc.start(now + i * 0.055);
+          osc.stop(now + i * 0.055 + 0.19);
+        });
+      }
+
+      playVictory() {
+        if (!this.initialized || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(f, now + i * 0.08);
+          g.gain.setValueAtTime(0.12, now + i * 0.08);
+          g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.35);
+          osc.connect(g);
+          g.connect(this.masterGain);
+          osc.start(now + i * 0.08);
+          osc.stop(now + i * 0.08 + 0.36);
+        });
+      }
+
+      startRadioLoop() {
+        if (this.radioInterval) return;
+        const chords = [
+          [261.63, 329.63, 392.00, 493.88], // Cmaj7
+          [220.00, 261.63, 329.63, 392.00], // Am7
+          [174.61, 220.00, 261.63, 329.63], // Fmaj7
+          [196.00, 246.94, 293.66, 349.23]  // G7
+        ];
+        this.radioInterval = setInterval(() => {
+          if (!this.initialized || !this.ctx || !gameState.settings.radioOn) return;
+          if (currentSceneMode !== "garage") return;
+          const now = this.ctx.currentTime;
+          const chord = chords[this.chordStep % chords.length];
+          this.chordStep++;
+          chord.forEach((freq) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.018, now + 0.15);
+            gain.gain.exponentialRampToValueAtTime(0.0005, now + 1.45);
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 1.5);
+          });
+        }, 1600);
+      }
+    }
+
+    const audio = new ProceduralAudio();
+
+    // -------------------------------------------------------------------------
+    // 4. GENERADORES PBR 1024x1024 + CARGA WEB DESDE THREEJS.ORG CON RESPALDO
+    // -------------------------------------------------------------------------
+    const textureLoader = new THREE.TextureLoader();
+    textureLoader.setCrossOrigin("anonymous");
+
+    function createPBRTexture(webUrl, fallbackCanvasFn, repeatX = 1, repeatY = 1, isColor = true) {
+      const tex = new THREE.CanvasTexture(fallbackCanvasFn());
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeatX, repeatY);
+      tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      tex.anisotropy = 8;
+
+      if (webUrl) {
+        textureLoader.load(
+          webUrl,
+          (loaded) => {
+            loaded.wrapS = THREE.RepeatWrapping;
+            loaded.wrapT = THREE.RepeatWrapping;
+            loaded.repeat.set(repeatX, repeatY);
+            loaded.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+            loaded.anisotropy = 8;
+            tex.image = loaded.image;
+            tex.needsUpdate = true;
+          },
+          undefined,
+          () => {}
+        );
+      }
+      return tex;
+    }
+
+    // Albedo 1024x1024 de Césped Rayado Profesional (Estadio / Jardín de Lujo)
+    function makeStripedGrassCanvas() {
+      const c = document.createElement("canvas");
+      c.width = 1024;
+      c.height = 1024;
+      const ctx = c.getContext("2d");
+
+      const stripes = 8;
+      const w = c.width / stripes;
+      for (let i = 0; i < stripes; i++) {
+        const grad = ctx.createLinearGradient(i * w, 0, (i + 1) * w, 0);
+        if (i % 2 === 0) {
+          grad.addColorStop(0, "#469123");
+          grad.addColorStop(0.5, "#4fa129");
+          grad.addColorStop(1, "#469123");
+        } else {
+          grad.addColorStop(0, "#62b837");
+          grad.addColorStop(0.5, "#6ec741");
+          grad.addColorStop(1, "#62b837");
+        }
+        ctx.fillStyle = grad;
+        ctx.fillRect(i * w, 0, w, c.height);
+      }
+
+      for (let i = 0; i < 32000; i++) {
+        const x = Math.random() * 1024;
+        const y = Math.random() * 1024;
+        ctx.fillStyle = Math.random() > 0.45 ? "rgba(215, 255, 165, 0.08)" : "rgba(15, 50, 10, 0.11)";
+        ctx.fillRect(x, y, 2, 5);
+      }
+      return c;
+    }
+
+    // Césped específico para Cancha de Fútbol 5 con líneas de cal
+    function makeSoccerPitchCanvas() {
+      const c = makeStripedGrassCanvas();
+      const ctx = c.getContext("2d");
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+      ctx.lineWidth = 14;
+      ctx.strokeRect(48, 48, 928, 928);
+
+      // Línea central
+      ctx.beginPath();
+      ctx.moveTo(512, 48);
+      ctx.lineTo(512, 976);
+      ctx.stroke();
+
+      // Círculo central
+      ctx.beginPath();
+      ctx.arc(512, 512, 125, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Áreas chicas
+      ctx.strokeRect(48, 300, 150, 424);
+      ctx.strokeRect(826, 300, 150, 424);
+      return c;
+    }
+
+    function makeNormalCanvas() {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "rgb(128,128,255)";
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 16000; i++) {
+        const nx = 108 + Math.floor(Math.random() * 40);
+        const ny = 108 + Math.floor(Math.random() * 40);
+        ctx.fillStyle = `rgb(${nx},${ny},255)`;
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 4);
+      }
+      return c;
+    }
+
+    function makeBrickCanvas() {
+      const c = document.createElement("canvas");
+      c.width = 1024;
+      c.height = 1024;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillRect(0, 0, 1024, 1024);
+      const rows = 16;
+      const cols = 8;
+      const rh = 1024 / rows;
+      const cw = 1024 / cols;
+      const tones = ["#8c2d19", "#9e3620", "#7c2614", "#a83c24", "#6e2112"];
+      for (let r = 0; r < rows; r++) {
+        const off = (r % 2) * (cw * 0.5);
+        for (let col = -1; col <= cols; col++) {
+          ctx.fillStyle = tones[(r * 3 + col + 8) % tones.length];
+          ctx.fillRect(col * cw + off + 4, r * rh + 4, cw - 8, rh - 8);
+        }
+      }
+      return c;
+    }
+
+    function makeConcreteCanvas() {
+      const c = document.createElement("canvas");
+      c.width = 1024;
+      c.height = 1024;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#5b6777";
+      ctx.fillRect(0, 0, 1024, 1024);
+      for (let i = 0; i < 22000; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? "rgba(255,255,255,0.05)" : "rgba(15,23,42,0.09)";
+        ctx.fillRect(Math.random() * 1024, Math.random() * 1024, 3, 3);
+      }
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.45)";
+      ctx.lineWidth = 6;
+      ctx.strokeRect(3, 3, 1018, 1018);
+      ctx.beginPath();
+      ctx.moveTo(512, 0);
+      ctx.lineTo(512, 1024);
+      ctx.moveTo(0, 512);
+      ctx.lineTo(1024, 512);
+      ctx.stroke();
+      return c;
+    }
+
+    function makeWoodCanvas() {
+      const c = document.createElement("canvas");
+      c.width = 1024;
+      c.height = 1024;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#78350f";
+      ctx.fillRect(0, 0, 1024, 1024);
+      for (let i = 0; i < 24; i++) {
+        const y = i * (1024 / 24);
+        ctx.fillStyle = i % 2 === 0 ? "#854d0e" : "#713f12";
+        ctx.fillRect(0, y, 1024, 1024 / 24 - 2);
+      }
+      return c;
+    }
+
+    function makeCobbleCanvas() {
+      const c = document.createElement("canvas");
+      c.width = 1024;
+      c.height = 1024;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(0, 0, 1024, 1024);
+      for (let r = 0; r < 8; r++) {
+        for (let col = 0; col < 6; col++) {
+          const off = (r % 2) * 42;
+          ctx.fillStyle = (r + col) % 2 === 0 ? "#cbd5e1" : "#94a3b8";
+          ctx.beginPath();
+          ctx.roundRect(col * 170 + off + 8, r * 128 + 8, 152, 110, 16);
+          ctx.fill();
+        }
+      }
+      return c;
+    }
+
+    function makeRoofTileCanvas() {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#7c2d12";
+      ctx.fillRect(0, 0, 512, 512);
+      for (let r = 0; r < 12; r++) {
+        for (let col = 0; col < 10; col++) {
+          ctx.fillStyle = (r + col) % 2 === 0 ? "#9a3412" : "#b45309";
+          ctx.beginPath();
+          ctx.arc(col * 52 + 26, r * 44 + 22, 24, 0, Math.PI);
+          ctx.fill();
+        }
+      }
+      return c;
+    }
+
+    function makeBrushedMetalCanvas() {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 3000; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? "rgba(255,255,255,0.14)" : "rgba(30,41,59,0.12)";
+        ctx.fillRect(0, Math.random() * 512, 512, 1);
+      }
+      return c;
+    }
+
+    // Carga híbrida Web (threejs.org) + Respaldo 1024x1024 inmediato
+    const texStripedGrass = new THREE.CanvasTexture(makeStripedGrassCanvas());
+    texStripedGrass.wrapS = THREE.RepeatWrapping;
+    texStripedGrass.wrapT = THREE.RepeatWrapping;
+    texStripedGrass.colorSpace = THREE.SRGBColorSpace;
+    texStripedGrass.anisotropy = 8;
+
+    const texSoccerPitch = new THREE.CanvasTexture(makeSoccerPitchCanvas());
+    texSoccerPitch.colorSpace = THREE.SRGBColorSpace;
+    texSoccerPitch.anisotropy = 8;
+
+    const texGrassNormal = createPBRTexture(
+      "https://threejs.org/examples/textures/terrain/grasslight-big-nm.jpg",
+      makeNormalCanvas,
+      8,
+      8,
+      false
+    );
+    const texBrick = createPBRTexture(
+      "https://threejs.org/examples/textures/brick_diffuse.jpg",
+      makeBrickCanvas,
+      3,
+      2,
+      true
+    );
+    const texBrickBump = createPBRTexture(
+      "https://threejs.org/examples/textures/brick_bump.jpg",
+      makeNormalCanvas,
+      3,
+      2,
+      false
+    );
+    const texConcrete = createPBRTexture(
+      "https://threejs.org/examples/textures/floors/FloorsCheckerboard_S_Diffuse.jpg",
+      makeConcreteCanvas,
+      3,
+      3,
+      true
+    );
+    const texWood = createPBRTexture(
+      "https://threejs.org/examples/textures/hardwood2_diffuse.jpg",
+      makeWoodCanvas,
+      3,
+      3,
+      true
+    );
+    const texCobble = createPBRTexture(null, makeCobbleCanvas, 4, 4, true);
+    const texRoofTiles = createPBRTexture(null, makeRoofTileCanvas, 6, 4, true);
+    const texBrushedMetal = createPBRTexture(null, makeBrushedMetalCanvas, 2, 2, true);
+
+    // -------------------------------------------------------------------------
+    // 5. ESCENA THREE.JS R160 + ROOM ENVIRONMENT + ILUMINACIÓN AAA
+    // -------------------------------------------------------------------------
+    const canvas = document.getElementById("game-canvas");
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: "high-performance"
+    });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0xa5d8ff, 0.0045);
+
+    // Entorno PBR para reflejos metálicos reales en cuchillas, motor y herramientas
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    scene.environment = pmremGenerator.fromScene(roomEnv, 0.04).texture;
+    scene.environmentIntensity = 0.55;
+
+    const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.1, 360);
+    camera.rotation.order = "YXZ";
+
+    // Cielo procedural con sol brillante y nubes
+    function createAtmosphericSky() {
+      const c = document.createElement("canvas");
+      c.width = 1024;
+      c.height = 512;
+      const ctx = c.getContext("2d");
+      const grad = ctx.createLinearGradient(0, 0, 0, 512);
+      grad.addColorStop(0.0, "#1e40af");
+      grad.addColorStop(0.42, "#38bdf8");
+      grad.addColorStop(0.75, "#bae6fd");
+      grad.addColorStop(1.0, "#f0f9ff");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 1024, 512);
+
+      // Disco solar
+      const sunGrad = ctx.createRadialGradient(780, 115, 6, 780, 115, 90);
+      sunGrad.addColorStop(0, "rgba(255,253,230,1)");
+      sunGrad.addColorStop(0.25, "rgba(254,240,138,0.65)");
+      sunGrad.addColorStop(1, "rgba(254,240,138,0)");
+      ctx.fillStyle = sunGrad;
+      ctx.beginPath();
+      ctx.arc(780, 115, 90, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let i = 0; i < 42; i++) {
+        const cx = Math.random() * 1024;
+        const cy = 95 + Math.random() * 185;
+        const rx = 50 + Math.random() * 95;
+        const ry = 14 + Math.random() * 24;
+        const cg = ctx.createRadialGradient(cx, cy, 4, cx, cy, rx);
+        cg.addColorStop(0, "rgba(255,255,255,0.68)");
+        cg.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(280, 32, 20),
+        new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false })
+      );
+      scene.add(dome);
+    }
+    createAtmosphericSky();
+
+    const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x365314, 0.65);
+    hemiLight.position.set(0, 70, 0);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff7ed, 1.45);
+    sunLight.position.set(44, 68, 38);
+    sunLight.castShadow = true;
+    sunLight.shadow.camera.near = 5;
+    sunLight.shadow.camera.far = 200;
+    const sb = 60;
+    sunLight.shadow.camera.left = -sb;
+    sunLight.shadow.camera.right = sb;
+    sunLight.shadow.camera.top = sb;
+    sunLight.shadow.camera.bottom = -sb;
+    sunLight.shadow.bias = -0.0004;
+    scene.add(sunLight);
+
+    function applyGraphicsQuality(quality) {
+      gameState.settings.quality = quality;
+      const dpr = window.devicePixelRatio || 1;
+      if (quality === "ultra") {
+        renderer.setPixelRatio(Math.min(dpr, 2));
+        sunLight.shadow.mapSize.set(2048, 2048);
+        scene.environmentIntensity = 0.6;
+      } else if (quality === "high") {
+        renderer.setPixelRatio(Math.min(dpr, 1.5));
+        sunLight.shadow.mapSize.set(1024, 1024);
+        scene.environmentIntensity = 0.45;
+      } else {
+        renderer.setPixelRatio(1);
+        sunLight.shadow.mapSize.set(512, 512);
+        scene.environmentIntensity = 0.3;
+      }
+      if (sunLight.shadow.map) {
+        sunLight.shadow.map.dispose();
+        sunLight.shadow.map = null;
+      }
+      saveGameState();
+    }
+
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    // -------------------------------------------------------------------------
+    // 6. PODADORA / DESMALEZADORA 3D HIPERREALISTA (5 MODELOS EVOLUCIONABLES)
+    // -------------------------------------------------------------------------
+    const toolGroup = new THREE.Group();
+    camera.add(toolGroup);
+    scene.add(camera);
+
+    let bladeRotorGroup = new THREE.Group();
+    let secondRotorGroup = null;
+    let fuelLiquidMesh = null;
+    let throttleTriggerMesh = null;
+    let bladeBlurDisc = null;
+    let laserGuideGroup = null;
+
+    function buildRealisticTrimmerMesh(tier = gameState.upgrades.machine, isDisplayPreview = false) {
+      const root = new THREE.Group();
+      secondRotorGroup = null;
+      fuelLiquidMesh = null;
+      throttleTriggerMesh = null;
+      bladeBlurDisc = null;
+      laserGuideGroup = null;
+
+      // Paleta de materiales PBR según tier
+      const chassisColors = [0xf97316, 0xeab308, 0xdc2626, 0x0284c7, 0x10b981];
+      const chassisColor = chassisColors[tier - 1];
+
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: chassisColor,
+        roughness: 0.32,
+        metalness: 0.25
+      });
+      const darkSteelMat = new THREE.MeshStandardMaterial({
+        map: texBrushedMetal,
+        color: 0x334155,
+        roughness: 0.32,
+        metalness: 0.85
+      });
+      const chromeMat = new THREE.MeshStandardMaterial({
+        map: texBrushedMetal,
+        color: 0xf8fafc,
+        roughness: 0.16,
+        metalness: 0.95
+      });
+      const rubberMat = new THREE.MeshStandardMaterial({
+        color: 0x0f172a,
+        roughness: 0.88,
+        metalness: 0.05
+      });
+
+      // 1. BLOQUE DE MOTOR 2 TIEMPOS TRASERO CON ALETAS DE REFRIGERACIÓN
+      const engineGroup = new THREE.Group();
+      engineGroup.position.set(0, 0.04, 0.24);
+      root.add(engineGroup);
+
+      const crankcase = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.20), bodyMat);
+      crankcase.castShadow = true;
+      engineGroup.add(crankcase);
+
+      // Cilindro con 6 aletas de refrigeración metálicas
+      for (let i = 0; i < 6; i++) {
+        const fin = new THREE.Mesh(
+          new THREE.BoxGeometry(0.14 - i * 0.005, 0.012, 0.14 - i * 0.005),
+          chromeMat
+        );
+        fin.position.set(0, 0.09 + i * 0.022, 0);
+        engineGroup.add(fin);
+      }
+
+      // Bujía blanca inclinada con cable rojo de encendido
+      const sparkPlug = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.014, 0.016, 0.055, 10),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 })
+      );
+      sparkPlug.position.set(0, 0.23, -0.02);
+      sparkPlug.rotation.x = -0.35;
+      engineGroup.add(sparkPlug);
+
+      const sparkCap = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.018, 0.018, 0.035, 10),
+        new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 })
+      );
+      sparkCap.position.set(0, 0.255, -0.03);
+      sparkCap.rotation.x = -0.35;
+      engineGroup.add(sparkCap);
+
+      // Escape con protector térmico perforado a la derecha
+      const muffler = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.11, 0.13), darkSteelMat);
+      muffler.position.set(0.11, 0.06, 0.01);
+      engineGroup.add(muffler);
+
+      // Arrancador manual con cuerda a la izquierda
+      const starterHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.04, 16), rubberMat);
+      starterHousing.rotation.z = Math.PI / 2;
+      starterHousing.position.set(-0.10, 0.01, 0.02);
+      engineGroup.add(starterHousing);
+
+      const pullHandle = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, 0.07), rubberMat);
+      pullHandle.position.set(-0.13, 0.05, 0.04);
+      engineGroup.add(pullHandle);
+
+      // 2. TANQUE DE COMBUSTIBLE TRANSLÚCIDO CON LÍQUIDO DINÁMICO ADENTRO
+      const tankShell = new THREE.Mesh(
+        new THREE.BoxGeometry(0.17, 0.08, 0.15),
+        new THREE.MeshPhysicalMaterial({
+          color: 0xf8fafc,
+          transparent: true,
+          opacity: 0.42,
+          roughness: 0.15,
+          transmission: 0.5
+        })
+      );
+      tankShell.position.set(0, -0.08, 0.23);
+      root.add(tankShell);
+
+      const liquidMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.155, 0.068, 0.135),
+        new THREE.MeshStandardMaterial({
+          color: tier === 5 ? 0x10b981 : 0xf59e0b,
+          emissive: tier === 5 ? 0x059669 : 0xd97706,
+          emissiveIntensity: 0.25,
+          roughness: 0.2
+        })
+      );
+      liquidMesh.position.set(0, -0.08, 0.23);
+      root.add(liquidMesh);
+      if (!isDisplayPreview) fuelLiquidMesh = liquidMesh;
+
+      // 3. TUBO DE TRANSMISIÓN DE ALUMINIO CEPILLADO
+      const shaftLen = 1.48;
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, shaftLen, 16), chromeMat);
+      shaft.rotation.x = Math.PI / 2;
+      shaft.position.set(0, 0, -shaftLen * 0.5 + 0.15);
+      shaft.castShadow = true;
+      root.add(shaft);
+
+      // 4. MANILLAR ERGONÓMICO CON GATILLO DE ACELERACIÓN ANIMADO
+      if (tier >= 3) {
+        // Manillar tipo bicicleta (Bullhorn) para Tiers 3, 4 y 5
+        const crossBar = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.52, 12), chromeMat);
+        crossBar.rotation.z = Math.PI / 2;
+        crossBar.position.set(0, 0.12, -0.32);
+        root.add(crossBar);
+
+        [-0.25, 0.25].forEach((gx) => {
+          const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.14, 12), rubberMat);
+          grip.rotation.x = Math.PI / 2.4;
+          grip.position.set(gx, 0.15, -0.35);
+          root.add(grip);
+        });
+      } else {
+        // Manija tipo D-Loop para Tiers 1 y 2
+        const dLoop = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.018, 10, 20, Math.PI), bodyMat);
+        dLoop.position.set(0, 0.04, -0.34);
+        root.add(dLoop);
+      }
+
+      // Gatillo de aceleración rojo en el mando derecho
+      const trigger = new THREE.Mesh(
+        new THREE.BoxGeometry(0.016, 0.045, 0.025),
+        new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 })
+      );
+      trigger.position.set(tier >= 3 ? 0.22 : 0.03, tier >= 3 ? 0.11 : -0.02, -0.32);
+      root.add(trigger);
+      if (!isDisplayPreview) throttleTriggerMesh = trigger;
+
+      // 5. CABEZAL DE ENGRANAJES Y PROTECTOR DE RESIDUOS
+      const headZ = -1.28;
+      const headScale = 1 + (tier - 1) * 0.16;
+
+      const gearBox = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.09, 16), darkSteelMat);
+      gearBox.position.set(0, -0.02, headZ);
+      root.add(gearBox);
+
+      const guard = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18 * headScale, 0.23 * headScale, 0.075, 22, 1, false, 0, Math.PI * 1.15),
+        bodyMat
+      );
+      guard.position.set(0, 0.015, headZ);
+      guard.rotation.y = Math.PI * 0.42;
+      guard.castShadow = true;
+      root.add(guard);
+
+      // Faros LED en Tier 4 y 5
+      if (tier >= 4) {
+        [-0.08, 0.08].forEach((lx) => {
+          const led = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.018, 0.018, 0.03, 10),
+            new THREE.MeshBasicMaterial({ color: tier === 5 ? 0x34d399 : 0xfef9c3 })
+          );
+          led.rotation.x = Math.PI / 2;
+          led.position.set(lx, 0.05, headZ - 0.12);
+          root.add(led);
+        });
+      }
+
+      // 6. ROTOR Y CUCHILLAS GIRATORIAS + DISCO DE DESENFOQUE POR VELOCIDAD
+      const rotor = new THREE.Group();
+      rotor.position.set(0, -0.06, headZ);
+      root.add(rotor);
+      if (!isDisplayPreview) bladeRotorGroup = rotor;
+
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.062, 0.045, 16), chromeMat);
+      rotor.add(hub);
+
+      const bladeCount = tier === 1 ? 2 : tier === 2 ? 2 : tier === 3 ? 3 : 4;
+      const bladeLen = 0.30 + (tier - 1) * 0.11;
+      const bladeWidth = tier === 1 ? 0.012 : 0.082;
+      const bladeMat = tier === 1
+        ? new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 })
+        : chromeMat;
+
+      for (let i = 0; i < bladeCount; i++) {
+        const arm = new THREE.Group();
+        arm.rotation.y = (i / bladeCount) * Math.PI * 2;
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(bladeWidth, 0.009, bladeLen), bladeMat);
+        blade.position.set(0, 0, bladeLen * 0.5 + 0.03);
+        blade.castShadow = true;
+        arm.add(blade);
+        rotor.add(arm);
+      }
+
+      // Segundo rotor contra-rotativo exclusivo de Tier 5 (Apex X-900)
+      if (tier === 5) {
+        const rotor2 = new THREE.Group();
+        rotor2.position.set(0, -0.085, headZ);
+        root.add(rotor2);
+        if (!isDisplayPreview) secondRotorGroup = rotor2;
+        for (let i = 0; i < 4; i++) {
+          const arm = new THREE.Group();
+          arm.rotation.y = (i / 4) * Math.PI * 2 + 0.4;
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.008, bladeLen * 0.92), chromeMat);
+          blade.position.set(0, 0, bladeLen * 0.46 + 0.03);
+          rotor2.add(arm);
+          arm.add(blade);
+        }
+
+        // Guía láser verde proyectada al frente
+        const laserGrp = new THREE.Group();
+        const beam = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.004, 0.004, 1.35, 8),
+          new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.85 })
+        );
+        beam.rotation.x = Math.PI / 2;
+        beam.position.set(0, -0.02, headZ - 0.65);
+        laserGrp.add(beam);
+        root.add(laserGrp);
+        if (!isDisplayPreview) laserGuideGroup = laserGrp;
+      }
+
+      // Disco translúcido de motion blur al acelerar
+      const blurDisc = new THREE.Mesh(
+        new THREE.CircleGeometry(bladeLen + 0.03, 28),
+        new THREE.MeshBasicMaterial({
+          color: tier === 1 ? 0xfb923c : 0xe2e8f0,
+          transparent: true,
+          opacity: 0.14,
+          side: THREE.DoubleSide
+        })
+      );
+      blurDisc.rotation.x = -Math.PI / 2;
+      blurDisc.position.set(0, -0.06, headZ);
+      root.add(blurDisc);
+      if (!isDisplayPreview) bladeBlurDisc = blurDisc;
+
+      return root;
+    }
+
+    function rebuildFirstPersonTrimmer() {
+      while (toolGroup.children.length > 0) {
+        toolGroup.remove(toolGroup.children[0]);
+      }
+      const mesh = buildRealisticTrimmerMesh(gameState.upgrades.machine, false);
+      mesh.position.set(0.32, -0.44, -0.45);
+      mesh.rotation.set(0.24, -0.16, 0.05);
+      toolGroup.add(mesh);
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. SISTEMA DE PARTÍCULAS (PASTO TRITURADO, PÉTALOS Y CHISPAS DE PIEDRA)
+    // -------------------------------------------------------------------------
+    const MAX_PARTICLES = 320;
+    const pGeo = new THREE.BoxGeometry(0.05, 0.02, 0.15);
+    const pMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const particleInstanced = new THREE.InstancedMesh(pGeo, pMat, MAX_PARTICLES);
+    particleInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(particleInstanced);
+
+    const particles = [];
+    const dummy = new THREE.Object3D();
+    const tempCol = new THREE.Color();
+
+    for (let i = 0; i < MAX_PARTICLES; i++) {
+      particles.push({ active: false, life: 0, pos: new THREE.Vector3(), vel: new THREE.Vector3(), rot: new THREE.Vector3() });
+      dummy.position.set(0, -90, 0);
+      dummy.updateMatrix();
+      particleInstanced.setMatrixAt(i, dummy.matrix);
+      particleInstanced.setColorAt(i, tempCol.setHex(0x65a30d));
+    }
+
+    let pCursor = 0;
+    function spawnParticles(x, y, z, colorHex, count = 4, speedMult = 1.0) {
+      tempCol.setHex(colorHex);
+      for (let i = 0; i < count; i++) {
+        const p = particles[pCursor];
+        pCursor = (pCursor + 1) % MAX_PARTICLES;
+        p.active = true;
+        p.life = 0.48 + Math.random() * 0.32;
+        p.pos.set(x + (Math.random() - 0.5) * 0.3, y, z + (Math.random() - 0.5) * 0.3);
+        const ang = Math.random() * Math.PI * 2;
+        const spd = (2.1 + Math.random() * 3.8) * speedMult;
+        p.vel.set(Math.cos(ang) * spd, (2.6 + Math.random() * 2.8) * speedMult, Math.sin(ang) * spd);
+        p.rot.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+        particleInstanced.setColorAt(pCursor, tempCol);
+      }
+      if (particleInstanced.instanceColor) particleInstanced.instanceColor.needsUpdate = true;
+    }
+
+    function updateParticles(dt) {
+      let dirty = false;
+      for (let i = 0; i < MAX_PARTICLES; i++) {
+        const p = particles[i];
+        if (!p.active) continue;
+        dirty = true;
+        p.life -= dt;
+        if (p.life <= 0) {
+          p.active = false;
+          dummy.position.set(0, -90, 0);
+          dummy.scale.set(0.001, 0.001, 0.001);
+          dummy.updateMatrix();
+          particleInstanced.setMatrixAt(i, dummy.matrix);
+          continue;
+        }
+        p.vel.y -= 13.5 * dt;
+        p.pos.addScaledVector(p.vel, dt);
+        p.rot.x += 10 * dt;
+        p.rot.y += 9 * dt;
+
+        dummy.position.copy(p.pos);
+        dummy.rotation.set(p.rot.x, p.rot.y, p.rot.z);
+        const s = Math.max(0.1, p.life * 1.65);
+        dummy.scale.set(s, s, s);
+        dummy.updateMatrix();
+        particleInstanced.setMatrixAt(i, dummy.matrix);
+      }
+      if (dirty) particleInstanced.instanceMatrix.needsUpdate = true;
+    }
+
+    // -------------------------------------------------------------------------
+    // 8. CONSTRUCCIÓN DE ESCENARIOS: TALLER EL MAESTRO Y LOS 8 CONTRATOS
+    // -------------------------------------------------------------------------
+    let currentSceneMode = "garage";
+    let activeLevel = null;
+    let waterMesh = null;
+
+    // Objetos interactivos con raycast E / Click
+    let interactiveObjects = []; // { mesh, label, action }
+    let currentTargetInteractive = null;
+
+    // Reloj de pared animado del taller
+    let clockSecondHand = null;
+    let clockMinuteHand = null;
+    let workbenchDisplayTrimmer = null;
+
+    // Datos de césped y maleza
+    let normalGrassMesh = null;
+    let weedGrassMesh = null;
+    let grassList = []; // { meshType: 'normal'|'weed', idx, x, z, scaleW, scaleH, rotY, hp, cut }
+    let spatialGrid = new Map();
+    const CELL_SIZE = 2.0;
+    let totalGrassCount = 0;
+    let remainingGrassCount = 0;
+
+    // Objetos secundarios del nivel
+    let trashItems = []; // { mesh, collected }
+    let flowerBedZones = []; // { minX, maxX, minZ, maxZ, cooldown }
+    let rockObstacles = []; // { x, z, radius, hitCooldown }
+    let solidObstacles = []; // { minX, maxX, minZ, maxZ }
+    let yardBounds = { minX: -10, maxX: 10, minZ: -10, maxZ: 10 };
+
+    // Estado de objetivos secundarios en partida
+    let levelStats = {
+      elapsedTime: 0,
+      flowersDamaged: 0,
+      trashCollected: 0,
+      trashTotal: 0
+    };
+
+    // Radar dorado para las últimas matas
+    const radarGroup = new THREE.Group();
+    scene.add(radarGroup);
+    let radarEnabled = false;
+
+    function clearRadar() {
+      while (radarGroup.children.length > 0) radarGroup.remove(radarGroup.children[0]);
+    }
+
+    function triggerGrassRadar() {
+      if (currentSceneMode !== "house" || remainingGrassCount === 0) return;
+      const pctLeft = remainingGrassCount / Math.max(1, totalGrassCount);
+      if (pctLeft > 0.08 && remainingGrassCount > 150) {
+        showToast("El Radar se habilita cuando queda menos del 8% de pasto");
+        return;
+      }
+      clearRadar();
+      radarEnabled = true;
+      const beamMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.72 });
+      const beamGeo = new THREE.CylinderGeometry(0.11, 0.24, 18, 10);
+
+      let shown = 0;
+      for (let i = 0; i < grassList.length && shown < 45; i++) {
+        if (!grassList[i].cut) {
+          const b = new THREE.Mesh(beamGeo, beamMat);
+          b.position.set(grassList[i].x, 9, grassList[i].z);
+          radarGroup.add(b);
+          shown++;
+        }
+      }
+      showToast(`📡 Radar Dorado activo: señalando las últimas ${remainingGrassCount} matas`);
+    }
+
+    function clearWorld() {
+      while (worldGroup.children.length > 0) worldGroup.remove(worldGroup.children[0]);
+      clearRadar();
+      radarEnabled = false;
+      interactiveObjects = [];
+      currentTargetInteractive = null;
+      normalGrassMesh = null;
+      weedGrassMesh = null;
+      grassList = [];
+      spatialGrid.clear();
+      trashItems = [];
+      flowerBedZones = [];
+      rockObstacles = [];
+      solidObstacles = [];
+      waterMesh = null;
+      clockSecondHand = null;
+      clockMinuteHand = null;
+      workbenchDisplayTrimmer = null;
+    }
+
+    // --- CAMIONETA PICKUP DE TRABAJO ESTACIONADA ---
+    function buildPickupTruck(x, z, rotY = 0) {
+      const truck = new THREE.Group();
+      truck.position.set(x, 0, z);
+      truck.rotation.y = rotY;
+
+      const paintMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.25, metalness: 0.45 });
+      const chromeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.15, metalness: 0.9 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1, metalness: 0.9 });
+      const tireMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
+
+      // Chasis y caja trasera
+      const bed = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.85, 2.5), paintMat);
+      bed.position.set(0, 0.85, 1.1);
+      bed.castShadow = true;
+      truck.add(bed);
+
+      // Cabina
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(2.06, 1.35, 1.85), paintMat);
+      cab.position.set(0, 1.15, -0.95);
+      cab.castShadow = true;
+      truck.add(cab);
+
+      // Capó
+      const hood = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.82, 1.25), paintMat);
+      hood.position.set(0, 0.88, -2.35);
+      hood.castShadow = true;
+      truck.add(hood);
+
+      // Parabrisas
+      const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.65, 0.1), glassMat);
+      windshield.position.set(0, 1.48, -1.85);
+      windshield.rotation.x = -0.32;
+      truck.add(windshield);
+
+      // Paragolpes cromados
+      const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.22, 0.2), chromeMat);
+      frontBumper.position.set(0, 0.55, -3.02);
+      truck.add(frontBumper);
+
+      // 4 Ruedas con llantas cromadas
+      [
+        [-1.02, -1.95],
+        [1.02, -1.95],
+        [-1.02, 1.45],
+        [1.02, 1.45]
+      ].forEach(([wx, wz]) => {
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.32, 18), tireMat);
+        tire.rotation.z = Math.PI / 2;
+        tire.position.set(wx, 0.44, wz);
+        tire.castShadow = true;
+        truck.add(tire);
+
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.34, 14), chromeMat);
+        rim.rotation.z = Math.PI / 2;
+        rim.position.set(wx, 0.44, wz);
+        truck.add(rim);
+      });
+
+      worldGroup.add(truck);
+    }
+
+    function createChalkboardCanvas() {
+      const c = document.createElement("canvas");
+      c.width = 1024;
+      c.height = 680;
+      const ctx = c.getContext("2d");
+
+      ctx.fillStyle = "#0b251e";
+      ctx.fillRect(0, 0, 1024, 680);
+
+      for (let i = 0; i < 6000; i++) {
+        ctx.fillStyle = "rgba(255,255,255,0.022)";
+        ctx.fillRect(Math.random() * 1024, Math.random() * 680, 2, 2);
+      }
+
+      ctx.strokeStyle = "rgba(255,255,255,0.6)";
+      ctx.lineWidth = 6;
+      ctx.strokeRect(22, 22, 980, 636);
+
+      ctx.fillStyle = "#fde047";
+      ctx.font = "bold 40px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("📋 PIZARRÓN DE CONTRATOS (8 NIVELES)", 512, 74);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "20px sans-serif";
+      ctx.fillText("ACERCATE Y PULSÁ [E] O [CLICK] PARA ELEGIR TRABAJO", 512, 108);
+
+      LEVELS_CONFIG.forEach((lvl, idx) => {
+        const y = 152 + idx * 62;
+        const unlocked = lvl.id <= gameState.unlockedLevel;
+        const done = !!gameState.completedLevels[lvl.id];
+
+        ctx.fillStyle = unlocked ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.32)";
+        ctx.fillRect(46, y - 28, 932, 50);
+
+        ctx.textAlign = "left";
+        ctx.font = "bold 23px sans-serif";
+        ctx.fillStyle = done ? "#86efac" : unlocked ? "#ffffff" : "#64748b";
+        const icon = done ? "✅" : unlocked ? "🏡" : "🔒";
+        ctx.fillText(`${icon} ${lvl.name}`, 66, y + 5);
+
+        ctx.textAlign = "right";
+        ctx.font = "bold 20px sans-serif";
+        ctx.fillStyle = unlocked ? "#fde047" : "#475569";
+        ctx.fillText(
+          unlocked ? `${lvl.grassCount.toLocaleString()} matas • +$${lvl.completionBonus}` : "BLOQUEADO",
+          958,
+          y + 5
+        );
+      });
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // --- ESCENARIO 1: GARAJE / TALLER EL MAESTRO ---
+    function buildGarageWorkshop() {
+      clearWorld();
+      currentSceneMode = "garage";
+      activeLevel = null;
+
+      // Piso de hormigón del taller
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(13, 15),
+        new THREE.MeshStandardMaterial({ map: texConcrete, roughness: 0.68, metalness: 0.1 })
+      );
+      floor.rotation.x = -Math.PI / 2;
+      floor.receiveShadow = true;
+      worldGroup.add(floor);
+
+      // Exterior del barrio más allá del portón
+      const streetGround = new THREE.Mesh(
+        new THREE.PlaneGeometry(220, 220),
+        new THREE.MeshStandardMaterial({
+          map: texStripedGrass,
+          normalMap: texGrassNormal,
+          normalScale: new THREE.Vector2(0.5, 0.5),
+          roughness: 0.85
+        })
+      );
+      streetGround.rotation.x = -Math.PI / 2;
+      streetGround.position.set(0, -0.03, -65);
+      streetGround.receiveShadow = true;
+      worldGroup.add(streetGround);
+
+      // Driveway y calle asfaltada afuera
+      const driveway = new THREE.Mesh(
+        new THREE.PlaneGeometry(8.5, 16),
+        new THREE.MeshStandardMaterial({ map: texCobble, roughness: 0.82 })
+      );
+      driveway.rotation.x = -Math.PI / 2;
+      driveway.position.set(0, -0.01, -15.5);
+      driveway.receiveShadow = true;
+      worldGroup.add(driveway);
+
+      const road = new THREE.Mesh(
+        new THREE.PlaneGeometry(160, 11),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 })
+      );
+      road.rotation.x = -Math.PI / 2;
+      road.position.set(0, -0.01, -28);
+      road.receiveShadow = true;
+      worldGroup.add(road);
+
+      // Camioneta Pickup estacionada afuera del taller
+      buildPickupTruck(2.4, -18.5, 0.18);
+
+      // Casas vecinas al otro lado de la calle
+      buildNeighborHouse(-14, -44, 0xf1f5f9, 0x9a3412);
+      buildNeighborHouse(12, -45, 0xfef3c7, 0x334155);
+
+      // Paredes de ladrillo + zócalo de hormigón
+      const brickMat = new THREE.MeshStandardMaterial({
+        map: texBrick,
+        bumpMap: texBrickBump,
+        bumpScale: 0.035,
+        roughness: 0.8
+      });
+      const steelMat = new THREE.MeshStandardMaterial({
+        map: texBrushedMetal,
+        color: 0x334155,
+        metalness: 0.85,
+        roughness: 0.3
+      });
+
+      const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.45, 4.8, 15), brickMat);
+      leftWall.position.set(-6.5, 2.4, 0);
+      leftWall.castShadow = true;
+      leftWall.receiveShadow = true;
+      worldGroup.add(leftWall);
+
+      const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.45, 4.8, 15), brickMat);
+      rightWall.position.set(6.5, 2.4, 0);
+      rightWall.castShadow = true;
+      rightWall.receiveShadow = true;
+      worldGroup.add(rightWall);
+
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(13.4, 4.8, 0.45), brickMat);
+      backWall.position.set(0, 2.4, 7.5);
+      backWall.receiveShadow = true;
+      worldGroup.add(backWall);
+
+      // Vigas de acero estructurales y techo
+      [-4, 0, 4].forEach((bz) => {
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.28, 0.24), steelMat);
+        beam.position.set(0, 4.65, bz);
+        worldGroup.add(beam);
+      });
+
+      const roof = new THREE.Mesh(
+        new THREE.BoxGeometry(13.6, 0.3, 15.4),
+        new THREE.MeshStandardMaterial({ map: texWood, roughness: 0.8 })
+      );
+      roof.position.set(0, 4.9, 0);
+      worldGroup.add(roof);
+
+      // Tubos fluorescentes colgantes
+      [-2.5, 2.5].forEach((lz) => {
+        const lamp = new THREE.Mesh(
+          new THREE.BoxGeometry(3.2, 0.09, 0.24),
+          new THREE.MeshBasicMaterial({ color: 0xfef9c3 })
+        );
+        lamp.position.set(0, 4.48, lz);
+        worldGroup.add(lamp);
+      });
+
+      const shopLight1 = new THREE.PointLight(0xfef3c7, 1.1, 16);
+      shopLight1.position.set(0, 4.1, -2.2);
+      worldGroup.add(shopLight1);
+
+      const shopLight2 = new THREE.PointLight(0xe0f2fe, 0.85, 16);
+      shopLight2.position.set(0, 4.1, 2.8);
+      worldGroup.add(shopLight2);
+
+      // Portón enrollable abierto
+      const doorRoll = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 12.6, 16), steelMat);
+      doorRoll.rotation.z = Math.PI / 2;
+      doorRoll.position.set(0, 4.35, -7.3);
+      worldGroup.add(doorRoll);
+
+      // 1. PIZARRÓN DE CONTRATOS INTERACTIVO (Pared Izquierda)
+      const boardFrame = new THREE.Mesh(
+        new THREE.BoxGeometry(4.2, 2.65, 0.16),
+        new THREE.MeshStandardMaterial({ map: texWood, roughness: 0.55 })
+      );
+      boardFrame.position.set(-2.4, 2.05, -4.4);
+      boardFrame.rotation.y = 0.44;
+      boardFrame.castShadow = true;
+      worldGroup.add(boardFrame);
+
+      const boardScreen = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.9, 2.38),
+        new THREE.MeshBasicMaterial({ map: createChalkboardCanvas() })
+      );
+      boardScreen.position.set(0, 0, 0.09);
+      boardFrame.add(boardScreen);
+
+      interactiveObjects.push({
+        mesh: boardScreen,
+        label: "Abrir Pizarrón de Contratos (8 Niveles)",
+        action: () => openBoardModal()
+      });
+
+      // 2. BANCO DE TRABAJO DE MADERA CON MORSA, PEGBOARD Y EXHIBIDOR DE MÁQUINA (Pared Derecha)
+      const bench = new THREE.Mesh(
+        new THREE.BoxGeometry(1.6, 0.96, 4.8),
+        new THREE.MeshStandardMaterial({ map: texWood, roughness: 0.6 })
+      );
+      bench.position.set(5.45, 0.48, -1.2);
+      bench.castShadow = true;
+      bench.receiveShadow = true;
+      worldGroup.add(bench);
+
+      // Morsa metálica (Bench Vise)
+      const viseBase = new THREE.Mesh(
+        new THREE.BoxGeometry(0.28, 0.22, 0.32),
+        new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.7, roughness: 0.35 })
+      );
+      viseBase.position.set(4.8, 1.07, -2.9);
+      worldGroup.add(viseBase);
+
+      // Exhibidor físico de tu desmalezadora actual sobre el banco
+      workbenchDisplayTrimmer = buildRealisticTrimmerMesh(gameState.upgrades.machine, true);
+      workbenchDisplayTrimmer.position.set(5.35, 1.25, -1.1);
+      workbenchDisplayTrimmer.rotation.set(0.15, Math.PI / 2, 0);
+      workbenchDisplayTrimmer.scale.setScalar(0.85);
+      worldGroup.add(workbenchDisplayTrimmer);
+
+      interactiveObjects.push({
+        mesh: bench,
+        label: "Abrir Banco de Mejoras y Afilado",
+        action: () => openUpgradesModal()
+      });
+
+      // Tablero perforado (Pegboard) en la pared derecha con herramientas 3D
+      const pegboard = new THREE.Mesh(
+        new THREE.BoxGeometry(0.08, 1.5, 4.2),
+        new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.85 })
+      );
+      pegboard.position.set(6.22, 2.25, -1.2);
+      worldGroup.add(pegboard);
+
+      // Llaves, martillo y serrucho colgados en el pegboard
+      for (let i = 0; i < 6; i++) {
+        const wrench = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.32 + i * 0.04, 0.05), steelMat);
+        wrench.position.set(6.14, 2.45, -2.6 + i * 0.24);
+        worldGroup.add(wrench);
+      }
+      const hammerHead = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.07, 0.22), steelMat);
+      hammerHead.position.set(6.14, 2.6, -0.7);
+      worldGroup.add(hammerHead);
+      const hammerHandle = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.018, 0.02, 0.42, 8),
+        new THREE.MeshStandardMaterial({ map: texWood })
+      );
+      hammerHandle.position.set(6.14, 2.38, -0.7);
+      worldGroup.add(hammerHandle);
+
+      // 3. CARRITO DE HERRAMIENTAS ROJO
+      const toolChest = new THREE.Mesh(
+        new THREE.BoxGeometry(0.85, 1.15, 1.35),
+        new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.55, roughness: 0.3 })
+      );
+      toolChest.position.set(5.6, 0.58, 2.4);
+      toolChest.castShadow = true;
+      worldGroup.add(toolChest);
+
+      // 4. COMPRESOR DE AIRE CON MANGUERA ESPIRALADA
+      const compressorTank = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.28, 0.95, 18),
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.6, roughness: 0.3 })
+      );
+      compressorTank.rotation.x = Math.PI / 2;
+      compressorTank.position.set(-5.6, 0.38, 3.6);
+      compressorTank.castShadow = true;
+      worldGroup.add(compressorTank);
+
+      // 5. NEUMÁTICOS APILADOS Y BIDÓN ROJO DE NAFTA
+      for (let t = 0; t < 3; t++) {
+        const tire = new THREE.Mesh(
+          new THREE.TorusGeometry(0.36, 0.14, 12, 22),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.88 })
+        );
+        tire.rotation.x = Math.PI / 2;
+        tire.position.set(-5.6, 0.14 + t * 0.26, 5.4);
+        tire.castShadow = true;
+        worldGroup.add(tire);
+      }
+
+      const jerryCan = createJerryCanMesh();
+      jerryCan.position.set(5.4, 0, -4.6);
+      worldGroup.add(jerryCan);
+
+      interactiveObjects.push({
+        mesh: jerryCan,
+        label: "Recargar Tanque de Combustible (Gratis)",
+        action: () => {
+          gameState.fuel = 100;
+          saveGameState();
+          updateVitalsHUD();
+          audio.playPickup();
+          showToast("⛽ Tanque de combustible recargado al 100%");
+        }
+      });
+
+      // 6. RADIO DE TALLER FUNCIONAL EN ESTANTE TRASERO
+      const backShelf = new THREE.Mesh(
+        new THREE.BoxGeometry(3.6, 0.1, 0.65),
+        new THREE.MeshStandardMaterial({ map: texWood })
+      );
+      backShelf.position.set(0, 1.55, 6.9);
+      worldGroup.add(backShelf);
+
+      const radioBox = new THREE.Mesh(
+        new THREE.BoxGeometry(0.68, 0.34, 0.28),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.5 })
+      );
+      radioBox.position.set(0, 1.77, 6.85);
+      worldGroup.add(radioBox);
+
+      interactiveObjects.push({
+        mesh: radioBox,
+        label: "Encender / Apagar Radio Lo-Fi del Taller",
+        action: () => toggleWorkshopRadio()
+      });
+
+      // 7. RELOJ DE PARED ANALÓGICO EN TIEMPO REAL
+      const clockRim = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.42, 0.42, 0.08, 24),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.7 })
+      );
+      clockRim.rotation.x = Math.PI / 2;
+      clockRim.position.set(0, 3.35, 7.22);
+      worldGroup.add(clockRim);
+
+      const clockFace = new THREE.Mesh(
+        new THREE.CircleGeometry(0.37, 24),
+        new THREE.MeshBasicMaterial({ color: 0xf8fafc })
+      );
+      clockFace.rotation.y = Math.PI;
+      clockFace.position.set(0, 3.35, 7.17);
+      worldGroup.add(clockFace);
+
+      clockMinuteHand = new THREE.Mesh(
+        new THREE.BoxGeometry(0.025, 0.26, 0.02),
+        new THREE.MeshBasicMaterial({ color: 0x0f172a })
+      );
+      clockMinuteHand.position.set(0, 3.35, 7.15);
+      worldGroup.add(clockMinuteHand);
+
+      clockSecondHand = new THREE.Mesh(
+        new THREE.BoxGeometry(0.012, 0.31, 0.02),
+        new THREE.MeshBasicMaterial({ color: 0xdc2626 })
+      );
+      clockSecondHand.position.set(0, 3.35, 7.14);
+      worldGroup.add(clockSecondHand);
+
+      // Árboles del barrio
+      addDetailedTree(-11, -20, 1.3);
+      addDetailedTree(10, -22, 1.4);
+      addDetailedTree(-24, -36, 1.5);
+      addDetailedTree(24, -38, 1.45);
+
+      player.pos.set(0.4, 1.72, 2.8);
+      player.yaw = 0.34;
+      player.pitch = -0.04;
+      yardBounds = { minX: -5.4, maxX: 4.2, minZ: -6.2, maxZ: 6.2 };
+
+      updateHUDMode();
+      updateVitalsHUD();
+    }
+
+    function createJerryCanMesh() {
+      const grp = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(0.38, 0.52, 0.24),
+        new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.32, metalness: 0.2 })
+      );
+      body.position.y = 0.26;
+      body.castShadow = true;
+      grp.add(body);
+
+      const spout = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.025, 0.035, 0.22, 10),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 })
+      );
+      spout.position.set(0.11, 0.56, 0);
+      spout.rotation.z = -0.45;
+      grp.add(spout);
+      return grp;
+    }
+
+    function buildNeighborHouse(x, z, wallHex, roofHex) {
+      const h = new THREE.Group();
+      h.position.set(x, 0, z);
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(11, 5.2, 8.5),
+        new THREE.MeshStandardMaterial({ color: wallHex, roughness: 0.7 })
+      );
+      body.position.y = 2.6;
+      body.castShadow = true;
+      h.add(body);
+
+      const roof = new THREE.Mesh(
+        new THREE.ConeGeometry(8.2, 3.4, 4),
+        new THREE.MeshStandardMaterial({ map: texRoofTiles, color: roofHex, roughness: 0.75 })
+      );
+      roof.position.y = 6.9;
+      roof.rotation.y = Math.PI / 4;
+      h.add(roof);
+      worldGroup.add(h);
+    }
+
+    function addDetailedTree(x, z, scale = 1) {
+      const tree = new THREE.Group();
+      tree.position.set(x, 0, z);
+      tree.scale.setScalar(scale);
+
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.44, 2.8, 9),
+        new THREE.MeshStandardMaterial({ color: 0x4a2e16, roughness: 0.92 })
+      );
+      trunk.position.y = 1.4;
+      trunk.castShadow = true;
+      tree.add(trunk);
+
+      const tones = [0x22541a, 0x2e6f21, 0x3a8329];
+      [
+        { pos: [0, 3.4, 0], r: 1.7, c: tones[0] },
+        { pos: [-0.9, 3.0, 0.5], r: 1.25, c: tones[1] },
+        { pos: [0.9, 3.1, -0.4], r: 1.3, c: tones[2] },
+        { pos: [0.1, 4.3, 0.1], r: 1.2, c: tones[1] }
+      ].forEach((cl) => {
+        const m = new THREE.Mesh(
+          new THREE.IcosahedronGeometry(cl.r, 1),
+          new THREE.MeshStandardMaterial({ color: cl.c, roughness: 0.82 })
+        );
+        m.position.set(cl.pos[0], cl.pos[1], cl.pos[2]);
+        m.castShadow = true;
+        tree.add(m);
+      });
+      worldGroup.add(tree);
+    }
+
+    // --- CONSTRUCCIÓN DE ARQUITECTURA DE CADA NIVEL (CASAS, CANCHA, PARQUE, GOLF, MANSIÓN) ---
+    function buildLevelArchitecture(cfg) {
+      const halfW = cfg.yardWidth / 2;
+      const halfD = cfg.yardDepth / 2;
+
+      const stoneMat = new THREE.MeshStandardMaterial({ map: texCobble, roughness: 0.8 });
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+      const glassMat = new THREE.MeshStandardMaterial({
+        color: 0x0f172a,
+        emissive: 0xfef08a,
+        emissiveIntensity: 0.15,
+        metalness: 0.88,
+        roughness: 0.12
+      });
+
+      // Calle frontal y camioneta estacionada fuera del terreno
+      const road = new THREE.Mesh(
+        new THREE.PlaneGeometry(240, 11),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 })
+      );
+      road.rotation.x = -Math.PI / 2;
+      road.position.set(0, -0.02, halfD + 9.5);
+      road.receiveShadow = true;
+      worldGroup.add(road);
+
+      buildPickupTruck(halfW * 0.45, halfD + 6.5, Math.PI / 2);
+
+      // Bidón rojo de recarga gratuita junto a la entrada del terreno
+      const jerryCan = createJerryCanMesh();
+      jerryCan.position.set(-halfW * 0.45, 0, halfD - 0.8);
+      worldGroup.add(jerryCan);
+
+      interactiveObjects.push({
+        mesh: jerryCan,
+        label: "Recargar Combustible al 100% (Gratis)",
+        action: () => {
+          gameState.fuel = 100;
+          saveGameState();
+          updateVitalsHUD();
+          audio.playPickup();
+          showToast("⛽ Tanque de combustible recargado al 100%");
+        }
+      });
+
+      // Estructuras especiales según tipo de nivel
+      if (cfg.style === "soccer") {
+        // Cancha de Fútbol 5: 2 Arcos con redes y reflectores
+        [-halfW + 1.5, halfW - 1.5].forEach((gx, idx) => {
+          const goal = new THREE.Group();
+          goal.position.set(gx, 0, 0);
+          if (idx === 1) goal.rotation.y = Math.PI;
+
+          const postMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.4, roughness: 0.3 });
+          const leftP = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.2, 10), postMat);
+          leftP.position.set(0, 1.1, -2.2);
+          const rightP = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.2, 10), postMat);
+          rightP.position.set(0, 1.1, 2.2);
+          const crossP = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 4.48, 10), postMat);
+          crossP.rotation.x = Math.PI / 2;
+          crossP.position.set(0, 2.2, 0);
+
+          const net = new THREE.Mesh(
+            new THREE.BoxGeometry(1.4, 2.15, 4.35),
+            new THREE.MeshBasicMaterial({ color: 0xf8fafc, wireframe: true, transparent: true, opacity: 0.45 })
+          );
+          net.position.set(-0.7, 1.08, 0);
+
+          goal.add(leftP, rightP, crossP, net);
+          worldGroup.add(goal);
+
+          solidObstacles.push({ minX: gx - 1.2, maxX: gx + 1.2, minZ: -2.4, maxZ: 2.4 });
+        });
+        return;
+      }
+
+      if (cfg.style === "park") {
+        // Fuente central de agua en Parque Municipal
+        const basin = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.5, 0.7, 24), stoneMat);
+        basin.position.set(0, 0.35, 0);
+        basin.castShadow = true;
+        worldGroup.add(basin);
+
+        waterMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(3.9, 3.9, 0.75, 24),
+          new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.12, metalness: 0.35 })
+        );
+        waterMesh.position.set(0, 0.36, 0);
+        worldGroup.add(waterMesh);
+
+        const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.8, 2.4, 16), trimMat);
+        spire.position.set(0, 1.2, 0);
+        worldGroup.add(spire);
+
+        solidObstacles.push({ minX: -4.6, maxX: 4.6, minZ: -4.6, maxZ: 4.6 });
+
+        // Senderos en cruz de adoquines
+        const pathH = new THREE.Mesh(new THREE.PlaneGeometry(cfg.yardWidth, 3.2), stoneMat);
+        pathH.rotation.x = -Math.PI / 2;
+        pathH.position.y = 0.02;
+        worldGroup.add(pathH);
+
+        const pathV = new THREE.Mesh(new THREE.PlaneGeometry(3.2, cfg.yardDepth), stoneMat);
+        pathV.rotation.x = -Math.PI / 2;
+        pathV.position.y = 0.02;
+        worldGroup.add(pathV);
+        return;
+      }
+
+      if (cfg.style === "golf") {
+        // Club de Golf Hoyo 18: Bandera + Bunker de arena + Laguna
+        const flagPole = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.04, 0.04, 3.2, 8),
+          new THREE.MeshStandardMaterial({ color: 0xffffff })
+        );
+        flagPole.position.set(0, 1.6, -halfD * 0.65);
+        worldGroup.add(flagPole);
+
+        const flagCloth = new THREE.Mesh(
+          new THREE.BoxGeometry(0.95, 0.55, 0.03),
+          new THREE.MeshStandardMaterial({ color: 0xdc2626 })
+        );
+        flagCloth.position.set(0.48, 2.85, -halfD * 0.65);
+        worldGroup.add(flagCloth);
+
+        // Bunker de arena
+        const bunker = new THREE.Mesh(
+          new THREE.CylinderGeometry(4.8, 4.8, 0.08, 24),
+          new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.95 })
+        );
+        bunker.position.set(-halfW * 0.35, 0.04, -halfD * 0.25);
+        worldGroup.add(bunker);
+        solidObstacles.push({
+          minX: -halfW * 0.35 - 4.5,
+          maxX: -halfW * 0.35 + 4.5,
+          minZ: -halfD * 0.25 - 4.5,
+          maxZ: -halfD * 0.25 + 4.5
+        });
+
+        // Laguna
+        waterMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(6.2, 6.2, 0.08, 28),
+          new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.1, metalness: 0.4 })
+        );
+        waterMesh.position.set(halfW * 0.38, 0.04, halfD * 0.15);
+        worldGroup.add(waterMesh);
+        solidObstacles.push({
+          minX: halfW * 0.38 - 6.0,
+          maxX: halfW * 0.38 + 6.0,
+          minZ: halfD * 0.15 - 6.0,
+          maxZ: halfD * 0.15 + 6.0
+        });
+        return;
+      }
+
+      // CASAS ARQUITECTÓNICAS DETALLADAS (Niveles 1, 2, 3, 6 y 8)
+      const wallMat = new THREE.MeshStandardMaterial({ color: cfg.wallColor, roughness: 0.6 });
+      const roofMat = new THREE.MeshStandardMaterial({ map: texRoofTiles, color: cfg.roofColor, roughness: 0.72 });
+
+      const houseW = Math.min(cfg.yardWidth * 0.85, 13 + cfg.id * 4.2);
+      const houseH = cfg.id === 1 ? 4.4 : cfg.id <= 3 ? 7.2 : 9.6;
+      const houseD = 10 + cfg.id * 1.1;
+      const houseZ = -halfD - houseD * 0.5 - 2.2;
+
+      const foundation = new THREE.Mesh(new THREE.BoxGeometry(houseW + 0.6, 0.65, houseD + 0.6), stoneMat);
+      foundation.position.set(0, 0.325, houseZ);
+      worldGroup.add(foundation);
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(houseW, houseH, houseD), wallMat);
+      body.position.set(0, houseH * 0.5 + 0.6, houseZ);
+      body.castShadow = true;
+      body.receiveShadow = true;
+      worldGroup.add(body);
+
+      if (cfg.style === "modern") {
+        const roofSlab = new THREE.Mesh(new THREE.BoxGeometry(houseW + 1.8, 0.55, houseD + 1.8), roofMat);
+        roofSlab.position.set(0, houseH + 1.0, houseZ);
+        roofSlab.castShadow = true;
+        worldGroup.add(roofSlab);
+      } else {
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(houseW * 0.74, 4.0, 4), roofMat);
+        roof.position.set(0, houseH + 2.6, houseZ);
+        roof.rotation.y = Math.PI / 4;
+        roof.scale.set(1, 1, houseD / houseW);
+        roof.castShadow = true;
+        worldGroup.add(roof);
+      }
+
+      // Pórtico con columnas blancas y pedestales con esferas doradas
+      const porchW = cfg.id >= 6 ? houseW * 0.82 : Math.min(houseW * 0.65, 9.0);
+      const porchD = 3.2;
+      const porchZ = houseZ + houseD * 0.5 + porchD * 0.5;
+
+      const porchBase = new THREE.Mesh(new THREE.BoxGeometry(porchW, 0.55, porchD), stoneMat);
+      porchBase.position.set(0, 0.275, porchZ);
+      worldGroup.add(porchBase);
+
+      [-porchW * 0.46, porchW * 0.46].forEach((px) => {
+        const ped = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.45, 0.95), trimMat);
+        ped.position.set(px, 0.725, porchZ + porchD * 0.45);
+        worldGroup.add(ped);
+
+        const sphere = new THREE.Mesh(
+          new THREE.SphereGeometry(0.32, 16, 16),
+          new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.9, roughness: 0.18 })
+        );
+        sphere.position.set(px, 1.72, porchZ + porchD * 0.45);
+        worldGroup.add(sphere);
+      });
+
+      const colCount = cfg.id >= 6 ? 6 : 4;
+      const colH = cfg.id === 1 ? 3.8 : houseH * 0.86;
+      for (let i = 0; i < colCount; i++) {
+        const cx = -porchW * 0.4 + (i / (colCount - 1)) * (porchW * 0.8);
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, colH, 14), trimMat);
+        col.position.set(cx, 0.55 + colH * 0.5, porchZ + porchD * 0.38);
+        col.castShadow = true;
+        worldGroup.add(col);
+      }
+
+      const porchRoof = new THREE.Mesh(new THREE.BoxGeometry(porchW + 0.5, 0.42, porchD + 0.4), trimMat);
+      porchRoof.position.set(0, 0.55 + colH + 0.2, porchZ);
+      worldGroup.add(porchRoof);
+
+      // Puerta y ventanas
+      const door = new THREE.Mesh(
+        new THREE.BoxGeometry(2.1, 3.1, 0.18),
+        new THREE.MeshStandardMaterial({ map: texWood, roughness: 0.45 })
+      );
+      door.position.set(0, 2.1, houseZ + houseD * 0.5 + 0.06);
+      worldGroup.add(door);
+
+      const floors = cfg.id === 1 ? 1 : 2;
+      const winCols = Math.max(4, Math.floor(houseW / 3.0));
+      for (let f = 0; f < floors; f++) {
+        for (let c = 0; c < winCols; c++) {
+          const wx = -houseW * 0.4 + (c / (winCols - 1)) * (houseW * 0.8);
+          if (f === 0 && Math.abs(wx) < 2.1) continue;
+          const wy = 2.4 + f * 3.6;
+          const frame = new THREE.Mesh(new THREE.BoxGeometry(1.55, 2.05, 0.16), trimMat);
+          frame.position.set(wx, wy, houseZ + houseD * 0.5 + 0.04);
+          const pane = new THREE.Mesh(new THREE.BoxGeometry(1.32, 1.82, 0.2), glassMat);
+          pane.position.set(wx, wy, houseZ + houseD * 0.5 + 0.06);
+          worldGroup.add(frame, pane);
+        }
+      }
+
+      // Pileta en Niveles 3 y 6
+      if (cfg.hasPool) {
+        const poolX = halfW * 0.45;
+        const poolZ = -halfD * 0.25;
+        const poolW = 8.4;
+        const poolD = 5.2;
+
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(poolW + 1.5, 0.24, poolD + 1.5), stoneMat);
+        deck.position.set(poolX, 0.12, poolZ);
+        worldGroup.add(deck);
+
+        waterMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(poolW, poolD),
+          new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.1, metalness: 0.35 })
+        );
+        waterMesh.rotation.x = -Math.PI / 2;
+        waterMesh.position.set(poolX, 0.25, poolZ);
+        worldGroup.add(waterMesh);
+
+        solidObstacles.push({
+          minX: poolX - poolW * 0.5 - 0.85,
+          maxX: poolX + poolW * 0.5 + 0.85,
+          minZ: poolZ - poolD * 0.5 - 0.85,
+          maxZ: poolZ + poolD * 0.5 + 0.85
+        });
+      }
+    }
+
+    // --- GENERACIÓN DEL NIVEL COMPLETO (CÉSPED, MALEZA, CANTEROS, PIEDRAS, RESIDUOS) ---
+    function loadContractLevel(levelId) {
+      const cfg = LEVELS_CONFIG.find((l) => l.id === levelId) || LEVELS_CONFIG[0];
+      clearWorld();
+      currentSceneMode = "house";
+      activeLevel = cfg;
+      levelCompletedTriggered = false;
+
+      levelStats = {
+        elapsedTime: 0,
+        flowersDamaged: 0,
+        trashCollected: 0,
+        trashTotal: cfg.trashCount
+      };
+
+      const halfW = cfg.yardWidth / 2;
+      const halfD = cfg.yardDepth / 2;
+      yardBounds = { minX: -halfW, maxX: halfW, minZ: -halfD, maxZ: halfD };
+
+      // Suelo rayado profesional (o cancha de fútbol 5)
+      let groundMap;
+      if (cfg.style === "soccer") {
+        groundMap = texSoccerPitch;
+      } else {
+        groundMap = texStripedGrass.clone();
+        groundMap.needsUpdate = true;
+        groundMap.repeat.set(Math.max(4, cfg.yardWidth / 3.2), Math.max(4, cfg.yardDepth / 3.2));
+      }
+
+      const yardGround = new THREE.Mesh(
+        new THREE.PlaneGeometry(cfg.yardWidth + 4, cfg.yardDepth + 4),
+        new THREE.MeshStandardMaterial({
+          map: groundMap,
+          normalMap: texGrassNormal,
+          normalScale: new THREE.Vector2(0.7, 0.7),
+          roughness: 0.82
+        })
+      );
+      yardGround.rotation.x = -Math.PI / 2;
+      yardGround.receiveShadow = true;
+      worldGroup.add(yardGround);
+
+      // Pradera circundante
+      const outerPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(420, 420),
+        new THREE.MeshStandardMaterial({ color: 0x45822a, roughness: 0.95 })
+      );
+      outerPlane.rotation.x = -Math.PI / 2;
+      outerPlane.position.y = -0.05;
+      worldGroup.add(outerPlane);
+
+      // Cerco perimetral
+      const fenceMat = new THREE.MeshStandardMaterial({
+        color: cfg.style === "soccer" ? 0x64748b : 0xf1f5f9,
+        roughness: 0.55
+      });
+      const fenceH = cfg.style === "soccer" ? 2.4 : 1.15;
+      const leftF = new THREE.Mesh(new THREE.BoxGeometry(0.28, fenceH, cfg.yardDepth + 2), fenceMat);
+      leftF.position.set(-halfW - 1.1, fenceH * 0.5, 0);
+      const rightF = new THREE.Mesh(new THREE.BoxGeometry(0.28, fenceH, cfg.yardDepth + 2), fenceMat);
+      rightF.position.set(halfW + 1.1, fenceH * 0.5, 0);
+      const frontF = new THREE.Mesh(new THREE.BoxGeometry(cfg.yardWidth + 2.4, fenceH, 0.28), fenceMat);
+      frontF.position.set(0, fenceH * 0.5, halfD + 1.1);
+      worldGroup.add(leftF, rightF, frontF);
+
+      buildLevelArchitecture(cfg);
+
+      // Árboles alrededor
+      for (let i = 0; i < cfg.treeCount; i++) {
+        const ang = (i / cfg.treeCount) * Math.PI * 2;
+        const dist = Math.max(halfW, halfD) + 8 + (i % 3) * 6;
+        addDetailedTree(Math.cos(ang) * dist, Math.sin(ang) * dist - 4, 1.15 + (i % 4) * 0.25);
+      }
+
+      // Canteros de flores (proteger para el bono Corte Impecable)
+      const flowerColors = [0xf43f5e, 0xfacc15, 0xa855f7, 0x38bdf8];
+      for (let f = 0; f < cfg.flowerBeds; f++) {
+        const fx = -halfW * 0.65 + (f / Math.max(1, cfg.flowerBeds - 1)) * (halfW * 1.3);
+        const fz = (f % 2 === 0 ? -1 : 1) * halfD * 0.38;
+        const bw = 3.2;
+        const bd = 1.8;
+
+        const bedGroup = new THREE.Group();
+        bedGroup.position.set(fx, 0, fz);
+        const soil = new THREE.Mesh(
+          new THREE.BoxGeometry(bw, 0.24, bd),
+          new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.95 })
+        );
+        soil.position.y = 0.12;
+        bedGroup.add(soil);
+
+        const colHex = flowerColors[f % flowerColors.length];
+        const blossomMat = new THREE.MeshStandardMaterial({ color: colHex, roughness: 0.4 });
+        for (let b = 0; b < 14; b++) {
+          const fl = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 0), blossomMat);
+          fl.position.set((Math.random() - 0.5) * (bw - 0.5), 0.34, (Math.random() - 0.5) * (bd - 0.4));
+          bedGroup.add(fl);
+        }
+        worldGroup.add(bedGroup);
+
+        const zone = {
+          minX: fx - bw * 0.5 - 0.2,
+          maxX: fx + bw * 0.5 + 0.2,
+          minZ: fz - bd * 0.5 - 0.2,
+          maxZ: fz + bd * 0.5 + 0.2,
+          cooldown: 0
+        };
+        flowerBedZones.push(zone);
+        solidObstacles.push(zone);
+      }
+
+      // Piedras decorativas (desgastan el filo de la cuchilla si las golpeás)
+      const rockMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
+      for (let r = 0; r < cfg.rockCount; r++) {
+        const rx = (Math.random() - 0.5) * (cfg.yardWidth - 4);
+        const rz = (Math.random() - 0.5) * (cfg.yardDepth - 4);
+        const rad = 0.55 + Math.random() * 0.35;
+        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rad, 1), rockMat);
+        rock.position.set(rx, rad * 0.55, rz);
+        rock.castShadow = true;
+        worldGroup.add(rock);
+
+        rockObstacles.push({ x: rx, z: rz, radius: rad + 0.25, hitCooldown: 0 });
+        solidObstacles.push({ minX: rx - rad, maxX: rx + rad, minZ: rz - rad, maxZ: rz + rad });
+      }
+
+      // Residuos y ramas caídas para recoger con [E]
+      for (let t = 0; t < cfg.trashCount; t++) {
+        const tx = (Math.random() - 0.5) * (cfg.yardWidth - 3);
+        const tz = (Math.random() - 0.5) * (cfg.yardDepth - 3);
+        const isBranch = t % 2 === 0;
+        const itemMesh = isBranch
+          ? new THREE.Mesh(
+              new THREE.CylinderGeometry(0.06, 0.09, 1.15, 7),
+              new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 })
+            )
+          : new THREE.Mesh(
+              new THREE.DodecahedronGeometry(0.32, 1),
+              new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45 })
+            );
+        if (isBranch) itemMesh.rotation.z = Math.PI / 2;
+        itemMesh.position.set(tx, isBranch ? 0.12 : 0.28, tz);
+        itemMesh.castShadow = true;
+        worldGroup.add(itemMesh);
+
+        const trashEntry = { mesh: itemMesh, collected: false, isBranch };
+        trashItems.push(trashEntry);
+
+        interactiveObjects.push({
+          mesh: itemMesh,
+          label: isBranch ? "Recoger Rama Caída (+$Bono)" : "Recoger Bolsa de Residuos (+$Bono)",
+          action: () => collectTrashItem(trashEntry)
+        });
+      }
+
+      // Generar Matas de Césped Normal y Maleza Alta (Cardos)
+      const normalGeo = createGrassGeometry(7, 0.78, 0.08);
+      const weedGeo = createGrassGeometry(9, 1.25, 0.11);
+
+      const grassMat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.72,
+        side: THREE.DoubleSide
+      });
+
+      const targetTotal = cfg.grassCount;
+      const maxNormal = Math.ceil(targetTotal * (1 - cfg.weedRatio)) + 50;
+      const maxWeed = Math.ceil(targetTotal * cfg.weedRatio) + 50;
+
+      normalGrassMesh = new THREE.InstancedMesh(normalGeo, grassMat, maxNormal);
+      normalGrassMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      normalGrassMesh.receiveShadow = true;
+
+      weedGrassMesh = new THREE.InstancedMesh(weedGeo, grassMat, maxWeed);
+      weedGrassMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      weedGrassMesh.receiveShadow = true;
+
+      const cols = Math.ceil(Math.sqrt(targetTotal * (cfg.yardWidth / cfg.yardDepth)));
+      const rows = Math.ceil(targetTotal / cols);
+      const stepX = (cfg.yardWidth - 0.7) / cols;
+      const stepZ = (cfg.yardDepth - 0.7) / rows;
+
+      let normalIdx = 0;
+      let weedIdx = 0;
+      let totalPlaced = 0;
+
+      for (let r = 0; r < rows && totalPlaced < targetTotal; r++) {
+        for (let c = 0; c < cols && totalPlaced < targetTotal; c++) {
+          const gx = -halfW + 0.35 + (c + 0.12 + Math.random() * 0.76) * stepX;
+          const gz = -halfD + 0.35 + (r + 0.12 + Math.random() * 0.76) * stepZ;
+
+          let blocked = false;
+          for (const obs of solidObstacles) {
+            if (gx >= obs.minX && gx <= obs.maxX && gz >= obs.minZ && gz <= obs.maxZ) {
+              blocked = true;
+              break;
+            }
+          }
+          if (blocked) continue;
+
+          const isWeed = Math.random() < cfg.weedRatio;
+          const scaleW = 0.92 + Math.random() * 0.42;
+          const scaleH = 0.88 + Math.random() * 0.45;
+          const rotY = Math.random() * Math.PI * 2;
+
+          dummy.position.set(gx, 0, gz);
+          dummy.rotation.set(0, rotY, 0);
+          dummy.scale.set(scaleW, scaleH, scaleW);
+          dummy.updateMatrix();
+
+          let entry;
+          if (isWeed) {
+            weedGrassMesh.setMatrixAt(weedIdx, dummy.matrix);
+            tempCol.setHSL(0.14 + (Math.random() - 0.5) * 0.04, 0.55, 0.34 + Math.random() * 0.1);
+            weedGrassMesh.setColorAt(weedIdx, tempCol);
+            entry = {
+              listIdx: totalPlaced,
+              type: "weed",
+              instIdx: weedIdx,
+              x: gx,
+              z: gz,
+              scaleW,
+              scaleH,
+              rotY,
+              hp: 2,
+              cut: false
+            };
+            weedIdx++;
+          } else {
+            normalGrassMesh.setMatrixAt(normalIdx, dummy.matrix);
+            tempCol.setHSL(0.22 + (Math.random() - 0.5) * 0.04, 0.52, 0.39 + Math.random() * 0.12);
+            normalGrassMesh.setColorAt(normalIdx, tempCol);
+            entry = {
+              listIdx: totalPlaced,
+              type: "normal",
+              instIdx: normalIdx,
+              x: gx,
+              z: gz,
+              scaleW,
+              scaleH,
+              rotY,
+              hp: 1,
+              cut: false
+            };
+            normalIdx++;
+          }
+
+          grassList.push(entry);
+          const key = `${Math.floor(gx / CELL_SIZE)},${Math.floor(gz / CELL_SIZE)}`;
+          if (!spatialGrid.has(key)) spatialGrid.set(key, []);
+          spatialGrid.get(key).push(totalPlaced);
+
+          totalPlaced++;
+        }
+      }
+
+      normalGrassMesh.count = normalIdx;
+      normalGrassMesh.instanceMatrix.needsUpdate = true;
+      if (normalGrassMesh.instanceColor) normalGrassMesh.instanceColor.needsUpdate = true;
+
+      weedGrassMesh.count = weedIdx;
+      weedGrassMesh.instanceMatrix.needsUpdate = true;
+      if (weedGrassMesh.instanceColor) weedGrassMesh.instanceColor.needsUpdate = true;
+
+      worldGroup.add(normalGrassMesh, weedGrassMesh);
+
+      totalGrassCount = totalPlaced;
+      remainingGrassCount = totalPlaced;
+
+      player.pos.set(-halfW * 0.55, 1.72, halfD * 0.78);
+      player.yaw = -0.38;
+      player.pitch = -0.14;
+
+      updateHUDMode();
+      updateGrassHUD();
+      updateVitalsHUD();
+    }
+
+    function createGrassGeometry(bladesCount, maxHeight, bladeWidth) {
+      const positions = [];
+      const normals = [];
+      const colors = [];
+
+      for (let i = 0; i < bladesCount; i++) {
+        const ang = (i / bladesCount) * Math.PI * 2 + i * 0.5;
+        const ox = Math.cos(ang) * 0.11;
+        const oz = Math.sin(ang) * 0.11;
+        const leanX = Math.cos(ang) * 0.28;
+        const leanZ = Math.sin(ang) * 0.28;
+        const h = maxHeight * (0.85 + (i % 3) * 0.12);
+
+        const px = -Math.sin(ang) * bladeWidth;
+        const pz = Math.cos(ang) * bladeWidth;
+
+        positions.push(
+          ox - px, 0, oz - pz,
+          ox + px, 0, oz + pz,
+          ox + leanX, h, oz + leanZ
+        );
+        normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
+        colors.push(0.42, 0.52, 0.3, 0.42, 0.52, 0.3, 1.0, 1.0, 0.85);
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+      geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+      return geo;
+    }
+
+    function collectTrashItem(item) {
+      if (item.collected) return;
+      item.collected = true;
+      item.mesh.visible = false;
+      levelStats.trashCollected++;
+
+      const bonus = Number((4.5 * Math.pow(1.35, gameState.upgrades.tariff - 1)).toFixed(2));
+      gameState.money = Number((gameState.money + bonus).toFixed(2));
+      audio.playPickup();
+      spawnParticles(item.mesh.position.x, 0.4, item.mesh.position.z, 0xfacc15, 8);
+      updateMoneyHUD();
+      updateQuestsHUD();
+      showToast(`🗑️ Residuo recogido (+$${bonus.toFixed(2)})`);
+    }
+
+    // -------------------------------------------------------------------------
+    // 9. CORTE DE PASTO, MALEZA, CANTEROS Y PIEDRAS (100.0% EXACTO)
+    // -------------------------------------------------------------------------
+    let isThrottling = false;
+    let isCuttingNow = false;
+    let levelCompletedTriggered = false;
+
+    function processCuttingAndHazards(dt) {
+      isCuttingNow = false;
+      if (currentSceneMode !== "house" || remainingGrassCount <= 0) {
+        audio.updateMotor(currentSceneMode === "house", false, false);
+        return;
+      }
+
+      // Consumo de combustible al acelerar (y mínimo en ralentí)
+      const efficiency = 1 - (gameState.upgrades.tank - 1) * 0.13;
+      if (gameState.fuel > 0) {
+        const burnRate = (isThrottling ? 1.55 : 0.28) * efficiency;
+        gameState.fuel = Math.max(0, gameState.fuel - burnRate * dt);
+      }
+
+      const forwardX = -Math.sin(player.yaw);
+      const forwardZ = -Math.cos(player.yaw);
+      const cutX = player.pos.x + forwardX * 1.52;
+      const cutZ = player.pos.z + forwardZ * 1.52;
+
+      const radius = getCutRadius(isThrottling);
+      const radiusSq = radius * radius;
+
+      // 1. Verificar si la cuchilla toca un Cantero de Flores
+      for (const fz of flowerBedZones) {
+        if (fz.cooldown > 0) {
+          fz.cooldown -= dt;
+          continue;
+        }
+        if (cutX >= fz.minX && cutX <= fz.maxX && cutZ >= fz.minZ && cutZ <= fz.maxZ) {
+          fz.cooldown = 1.5;
+          levelStats.flowersDamaged++;
+          const fine = 5.0;
+          gameState.money = Math.max(0, Number((gameState.money - fine).toFixed(2)));
+          audio.playFlowerPenalty();
+          spawnParticles(cutX, 0.45, cutZ, 0xf43f5e, 14, 1.3);
+          updateMoneyHUD();
+          updateQuestsHUD();
+          showToast("⚠️ ¡Cuidado con las flores! Multa -$5.00");
+        }
+      }
+
+      // 2. Verificar si la cuchilla golpea Piedras (chispas y desgaste de filo)
+      for (const rk of rockObstacles) {
+        if (rk.hitCooldown > 0) {
+          rk.hitCooldown -= dt;
+          continue;
+        }
+        const dist = Math.hypot(cutX - rk.x, cutZ - rk.z);
+        if (dist <= radius + rk.radius * 0.65) {
+          rk.hitCooldown = 0.8;
+          const wear = Math.max(1.5, 4.5 - (gameState.upgrades.tank - 1) * 0.65);
+          gameState.sharpness = Math.max(15, gameState.sharpness - wear);
+          audio.playRockClang();
+          spawnParticles(rk.x, 0.35, rk.z, 0xfbbf24, 12, 1.5);
+          updateVitalsHUD();
+          showToast("🪨 ¡Golpeaste una piedra! Filo desgastado");
+        }
+      }
+
+      // 3. Corte de Césped Normal y Maleza Alta en Grilla Espacial
+      const minCX = Math.floor((cutX - radius) / CELL_SIZE);
+      const maxCX = Math.floor((cutX + radius) / CELL_SIZE);
+      const minCZ = Math.floor((cutZ - radius) / CELL_SIZE);
+      const maxCZ = Math.floor((cutZ + radius) / CELL_SIZE);
+
+      let normalDirty = false;
+      let weedDirty = false;
+      let cutCount = 0;
+      let earnedSum = 0;
+      const baseValue = getMoneyPerTuft();
+      const canOneShotWeeds = gameState.upgrades.machine >= 3 || isThrottling;
+
+      for (let cx = minCX; cx <= maxCX; cx++) {
+        for (let cz = minCZ; cz <= maxCZ; cz++) {
+          const bucket = spatialGrid.get(`${cx},${cz}`);
+          if (!bucket) continue;
+
+          for (let i = 0; i < bucket.length; i++) {
+            const tuft = grassList[bucket[i]];
+            if (tuft.cut) continue;
+
+            const dx = tuft.x - cutX;
+            const dz = tuft.z - cutZ;
+            if (dx * dx + dz * dz <= radiusSq) {
+              if (tuft.type === "weed" && tuft.hp > 1 && !canOneShotWeeds) {
+                // Primera pasada rebaja la maleza a la mitad
+                tuft.hp = 1;
+                dummy.position.set(tuft.x, 0, tuft.z);
+                dummy.rotation.set(0, tuft.rotY, 0);
+                dummy.scale.set(tuft.scaleW, tuft.scaleH * 0.48, tuft.scaleW);
+                dummy.updateMatrix();
+                weedGrassMesh.setMatrixAt(tuft.instIdx, dummy.matrix);
+                weedDirty = true;
+                spawnParticles(tuft.x, 0.4, tuft.z, 0x84cc16, 2);
+                continue;
+              }
+
+              tuft.cut = true;
+              cutCount++;
+              remainingGrassCount--;
+              earnedSum += tuft.type === "weed" ? baseValue * 3 : baseValue;
+
+              dummy.position.set(tuft.x, -60, tuft.z);
+              dummy.scale.set(0.0001, 0.0001, 0.0001);
+              dummy.updateMatrix();
+
+              if (tuft.type === "weed") {
+                weedGrassMesh.setMatrixAt(tuft.instIdx, dummy.matrix);
+                weedDirty = true;
+              } else {
+                normalGrassMesh.setMatrixAt(tuft.instIdx, dummy.matrix);
+                normalDirty = true;
+              }
+
+              if (cutCount <= 7) {
+                spawnParticles(tuft.x, 0.25, tuft.z, tuft.type === "weed" ? 0xa3e635 : 0x65a30d, 2);
+              }
+            }
+          }
+        }
+      }
+
+      if (normalDirty) normalGrassMesh.instanceMatrix.needsUpdate = true;
+      if (weedDirty) weedGrassMesh.instanceMatrix.needsUpdate = true;
+
+      if (cutCount > 0) {
+        isCuttingNow = true;
+        gameState.money = Number((gameState.money + earnedSum).toFixed(2));
+        if (radarEnabled) triggerGrassRadar();
+
+        audio.updateMotor(true, isThrottling, true);
+        if (Math.random() < 0.45) audio.playCutCrunch(weedDirty);
+
+        updateGrassHUD();
+        updateMoneyHUD();
+
+        // EXIGIR EL 100.0% EXACTO (0 MATAS RESTANTES)
+        if (!levelCompletedTriggered && remainingGrassCount === 0) {
+          levelCompletedTriggered = true;
+          clearRadar();
+          onLevelCompleted();
+        }
+      } else {
+        audio.updateMotor(true, isThrottling, false);
+      }
+    }
+
+    function onLevelCompleted() {
+      const cfg = activeLevel;
+      if (!cfg) return;
+
+      audio.playVictory();
+      gameState.completedLevels[cfg.id] = true;
+
+      const basePay = cfg.completionBonus;
+      const flowerBonus = levelStats.flowersDamaged === 0 && cfg.flowerBeds > 0 ? Math.round(basePay * 0.25) : 0;
+      const trashBonus = levelStats.trashTotal > 0 && levelStats.trashCollected >= levelStats.trashTotal ? Math.round(basePay * 0.25) : 0;
+      const timeBonus = levelStats.elapsedTime <= cfg.parTime ? Math.round(basePay * 0.2) : 0;
+      const totalAward = basePay + flowerBonus + trashBonus + timeBonus;
+
+      gameState.money = Number((gameState.money + totalAward).toFixed(2));
+      if (cfg.id >= gameState.unlockedLevel && cfg.id < LEVELS_CONFIG.length) {
+        gameState.unlockedLevel = cfg.id + 1;
+      }
+      saveGameState();
+      updateMoneyHUD();
+
+      document.getElementById("complete-title").textContent = `¡${cfg.name.toUpperCase()} AL 100%!`;
+      document.getElementById("comp-base").textContent = `+$${basePay.toFixed(2)}`;
+      document.getElementById("comp-flowers").textContent = flowerBonus > 0 ? `+$${flowerBonus.toFixed(2)}` : "$0.00";
+      document.getElementById("comp-trash").textContent = trashBonus > 0 ? `+$${trashBonus.toFixed(2)}` : "$0.00";
+      document.getElementById("comp-time").textContent = timeBonus > 0 ? `+$${timeBonus.toFixed(2)}` : "$0.00";
+      document.getElementById("complete-bonus").textContent = `+$${totalAward.toFixed(2)}`;
+
+      const nextBtn = document.getElementById("btn-complete-next");
+      if (cfg.id < LEVELS_CONFIG.length) {
+        nextBtn.classList.remove("hidden");
+        nextBtn.textContent = `Ir a Nivel ${cfg.id + 1} ➡️`;
+      } else {
+        nextBtn.classList.add("hidden");
+      }
+
+      openModalWithCursor("modal-complete");
+    }
+
+    // -------------------------------------------------------------------------
+    // 10. CONTROLES EXCLUSIVOS DE PC (POINTER LOCK FPS + SALTO + RAYCAST)
+    // -------------------------------------------------------------------------
+    const player = {
+      pos: new THREE.Vector3(0.4, 1.72, 2.8),
+      velY: 0,
+      onGround: true,
+      yaw: 0.34,
+      pitch: -0.04,
+      bobTimer: 0
+    };
+
+    const keys = {};
+    let isPointerLocked = false;
+
+    function lockPointer() {
+      if (canvas.requestPointerLock) canvas.requestPointerLock();
+    }
+
+    function unlockPointer() {
+      if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
+    }
+
+    function isAnyModalOpen() {
+      return (
+        !document.getElementById("modal-board").classList.contains("hidden") ||
+        !document.getElementById("modal-upgrades").classList.contains("hidden") ||
+        !document.getElementById("modal-complete").classList.contains("hidden")
+      );
+    }
+
+    function openModalWithCursor(id) {
+      document.getElementById(id).classList.remove("hidden");
+      document.getElementById("pause-overlay").classList.add("hidden");
+      isThrottling = false;
+      unlockPointer();
+    }
+
+    function closeModalsAndLock() {
+      document.getElementById("modal-board").classList.add("hidden");
+      document.getElementById("modal-upgrades").classList.add("hidden");
+      document.getElementById("modal-complete").classList.add("hidden");
+      document.getElementById("pause-overlay").classList.add("hidden");
+      lockPointer();
+    }
+
+    document.addEventListener("pointerlockchange", () => {
+      isPointerLocked = document.pointerLockElement === canvas;
+      const pauseOverlay = document.getElementById("pause-overlay");
+      const crosshair = document.getElementById("crosshair");
+
+      if (isPointerLocked) {
+        pauseOverlay.classList.add("hidden");
+        crosshair.classList.remove("hidden");
+      } else {
+        crosshair.classList.add("hidden");
+        document.getElementById("interact-prompt").classList.add("hidden");
+        isThrottling = false;
+        for (const k in keys) keys[k] = false;
+        if (!isAnyModalOpen()) pauseOverlay.classList.remove("hidden");
+      }
+    });
+
+    document.addEventListener("mousemove", (e) => {
+      if (!isPointerLocked) return;
+      const sens = 0.002 * gameState.settings.sensitivity;
+      player.yaw -= e.movementX * sens;
+      player.pitch = Math.max(-1.18, Math.min(0.88, player.pitch - e.movementY * sens));
+    });
+
+    canvas.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      audio.init();
+      audio.resume();
+      if (!isPointerLocked && !isAnyModalOpen()) {
+        lockPointer();
+        return;
+      }
+      if (isPointerLocked) {
+        if (currentTargetInteractive) {
+          currentTargetInteractive.action();
+        } else if (currentSceneMode === "house") {
+          isThrottling = true;
+          updateThrottlePill();
+        }
+      }
+    });
+
+    window.addEventListener("mouseup", (e) => {
+      if (e.button === 0) {
+        isThrottling = false;
+        updateThrottlePill();
+      }
+    });
+
+    window.addEventListener("keydown", (e) => {
+      keys[e.code] = true;
+
+      if (e.code === "Space" && isPointerLocked && player.onGround) {
+        player.velY = 5.4;
+        player.onGround = false;
+      } else if (e.code === "KeyE" && isPointerLocked && currentTargetInteractive) {
+        currentTargetInteractive.action();
+      } else if (e.code === "KeyB") {
+        e.preventDefault();
+        if (!document.getElementById("modal-upgrades").classList.contains("hidden")) {
+          closeModalsAndLock();
+        } else {
+          document.getElementById("modal-board").classList.add("hidden");
+          openUpgradesModal();
+        }
+      } else if (e.code === "KeyP") {
+        e.preventDefault();
+        if (!document.getElementById("modal-board").classList.contains("hidden")) {
+          closeModalsAndLock();
+        } else {
+          document.getElementById("modal-upgrades").classList.add("hidden");
+          openBoardModal();
+        }
+      } else if (e.code === "KeyR" && currentSceneMode === "house") {
+        triggerGrassRadar();
+      } else if (e.code === "KeyM") {
+        toggleWorkshopRadio();
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      keys[e.code] = false;
+    });
+
+    function toggleWorkshopRadio() {
+      audio.init();
+      audio.resume();
+      gameState.settings.radioOn = !gameState.settings.radioOn;
+      saveGameState();
+      document.getElementById("hud-radio-label").textContent = gameState.settings.radioOn
+        ? "Radio Taller: ON"
+        : "Radio Taller: OFF";
+      showToast(gameState.settings.radioOn ? "📻 Radio Lo-Fi encendida" : "🔇 Radio silenciosa");
+    }
+
+    // Raycast central para objetos interactivos
+    const raycaster = new THREE.Raycaster();
+    const zeroVec = new THREE.Vector2(0, 0);
+
+    function updateInteractiveRaycast() {
+      const prompt = document.getElementById("interact-prompt");
+      const ring = document.getElementById("crosshair-ring");
+
+      if (!isPointerLocked || interactiveObjects.length === 0) {
+        currentTargetInteractive = null;
+        prompt.classList.add("hidden");
+        ring.style.transform = "scale(1)";
+        return;
+      }
+
+      raycaster.setFromCamera(zeroVec, camera);
+      const meshes = interactiveObjects.map((o) => o.mesh);
+      const hits = raycaster.intersectObjects(meshes, true);
+
+      if (hits.length > 0 && hits[0].distance <= 6.2) {
+        const hitObj = hits[0].object;
+        const found = interactiveObjects.find(
+          (entry) => entry.mesh === hitObj || entry.mesh.children.includes(hitObj)
+        );
+        if (found) {
+          currentTargetInteractive = found;
+          document.getElementById("interact-prompt-text").textContent = found.label;
+          prompt.classList.remove("hidden");
+          ring.style.transform = "scale(1.45)";
+          ring.style.borderColor = "#fde047";
+          return;
+        }
+      }
+
+      currentTargetInteractive = null;
+      prompt.classList.add("hidden");
+      ring.style.transform = "scale(1)";
+      ring.style.borderColor = "rgba(255,255,255,0.4)";
+    }
+
+    // -------------------------------------------------------------------------
+    // 11. MODALES DE PIZARRÓN, BANCO DE MEJORAS Y ACTUALIZACIONES DE HUD
+    // -------------------------------------------------------------------------
+    function showToast(msg) {
+      const el = document.getElementById("toast-msg");
+      el.textContent = msg;
+      el.style.opacity = "1";
+      clearTimeout(el._t);
+      el._t = setTimeout(() => {
+        el.style.opacity = "0";
+      }, 2200);
+    }
+
+    function updateMoneyHUD() {
+      const formatted = `$${gameState.money.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      document.getElementById("hud-money").textContent = formatted;
+      document.getElementById("modal-money").textContent = formatted;
+
+      const tierInfo = MACHINE_TIERS[gameState.upgrades.machine - 1];
+      document.getElementById("hud-tool-tier").textContent = tierInfo.name;
+      document.getElementById("hud-efficiency-chip").textContent =
+        `Radio: ${getCutRadius(false).toFixed(2)}m • Pago: $${getMoneyPerTuft().toFixed(2)}/mata`;
+
+      const canAfford = UPGRADES_CONFIG.some(
+        (u) => gameState.upgrades[u.id] < u.maxLevel && gameState.money >= getUpgradeCost(u)
+      );
+      const badge = document.getElementById("upgrade-badge");
+      if (canAfford) badge.classList.remove("hidden");
+      else badge.classList.add("hidden");
+    }
+
+    function updateVitalsHUD() {
+      const f = Math.round(gameState.fuel);
+      const s = Math.round(gameState.sharpness);
+      document.getElementById("hud-fuel-pct").textContent = `${f}%`;
+      document.getElementById("hud-fuel-bar").style.width = `${f}%`;
+      document.getElementById("hud-sharp-pct").textContent = `${s}%`;
+      document.getElementById("hud-sharp-bar").style.width = `${s}%`;
+    }
+
+    function updateThrottlePill() {
+      const pill = document.getElementById("hud-rpm-pill");
+      if (isThrottling) {
+        pill.innerHTML = `<span class="text-lime-300 font-black">⚡ MÁXIMAS RPM (+15% ANCHO DE CORTE)</span>`;
+      } else {
+        pill.innerHTML = `Motor en Ralentí • Mantené <span class="text-amber-300">CLICK IZQ</span> para acelerar`;
+      }
+    }
+
+    function updateGrassHUD() {
+      document.getElementById("hud-grass-left").textContent = remainingGrassCount.toLocaleString();
+      const pct = totalGrassCount > 0
+        ? ((totalGrassCount - remainingGrassCount) / totalGrassCount) * 100
+        : 0;
+      const displayPct = remainingGrassCount > 0 && pct > 99.9 ? 99.9 : pct;
+      document.getElementById("hud-progress-bar").style.width = `${displayPct}%`;
+      document.getElementById("hud-progress-pct").textContent = `${displayPct.toFixed(1)}%`;
+
+      const radarChip = document.getElementById("hud-radar-chip");
+      if (currentSceneMode === "house" && (pct >= 92 || remainingGrassCount <= 150)) {
+        radarChip.classList.remove("hidden");
+        radarChip.classList.add("flex");
+      } else {
+        radarChip.classList.add("hidden");
+        radarChip.classList.remove("flex");
+      }
+    }
+
+    function updateQuestsHUD() {
+      if (currentSceneMode !== "house" || !activeLevel) return;
+      const flEl = document.getElementById("quest-flowers");
+      if (activeLevel.flowerBeds === 0) {
+        flEl.innerHTML = `<span>🌸 Sin canteros</span><span class="font-bold text-slate-400">N/A</span>`;
+      } else if (levelStats.flowersDamaged === 0) {
+        flEl.innerHTML = `<span>🌸 Sin dañar flores</span><span class="font-bold text-emerald-300">INTACTO</span>`;
+      } else {
+        flEl.innerHTML = `<span>🌸 Flores dañadas (${levelStats.flowersDamaged})</span><span class="font-bold text-red-400">PERDIDO</span>`;
+      }
+
+      document.getElementById("quest-trash-count").textContent =
+        `${levelStats.trashCollected}/${levelStats.trashTotal}`;
+
+      const remSec = Math.max(0, Math.ceil(activeLevel.parTime - levelStats.elapsedTime));
+      const m = String(Math.floor(remSec / 60)).padStart(2, "0");
+      const s = String(remSec % 60).padStart(2, "0");
+      document.getElementById("quest-time-val").textContent = remSec > 0 ? `${m}:${s}` : "AGOTADO";
+    }
+
+    function updateHUDMode() {
+      const counterBox = document.getElementById("grass-counter-box");
+      const garageHint = document.getElementById("garage-hint-box");
+      const effChip = document.getElementById("hud-efficiency-chip");
+      const questsBox = document.getElementById("secondary-quests-box");
+      const backBtn = document.getElementById("btn-go-garage-from-modal");
+
+      if (currentSceneMode === "garage") {
+        counterBox.classList.add("hidden");
+        counterBox.classList.remove("flex");
+        garageHint.classList.remove("hidden");
+        effChip.classList.add("hidden");
+        questsBox.classList.add("hidden");
+        backBtn.classList.add("hidden");
+      } else {
+        counterBox.classList.remove("hidden");
+        counterBox.classList.add("flex");
+        garageHint.classList.add("hidden");
+        effChip.classList.remove("hidden");
+        questsBox.classList.remove("hidden");
+        backBtn.classList.remove("hidden");
+        if (activeLevel) {
+          document.getElementById("level-subtitle").textContent = activeLevel.shortName;
+        }
+        updateQuestsHUD();
+      }
+    }
+
+    function openBoardModal() {
+      const list = document.getElementById("houses-list");
+      list.innerHTML = "";
+
+      LEVELS_CONFIG.forEach((lvl) => {
+        const unlocked = lvl.id <= gameState.unlockedLevel;
+        const done = !!gameState.completedLevels[lvl.id];
+        const isCurrent = activeLevel && activeLevel.id === lvl.id;
+
+        const card = document.createElement("div");
+        card.className = `p-4 rounded-2xl border transition flex items-center justify-between gap-4 ${
+          unlocked
+            ? "bg-slate-800/90 border-slate-600/80 hover:border-amber-400/70"
+            : "bg-slate-950/60 border-slate-800 opacity-60"
+        }`;
+
+        card.innerHTML = `
+          <div class="flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0 ${
+              done
+                ? "bg-emerald-500/20 border border-emerald-400/40"
+                : unlocked
+                ? "bg-amber-500/20 border border-amber-400/40"
+                : "bg-slate-800 border border-slate-700"
+            }">
+              ${done ? "✅" : unlocked ? "🏡" : "🔒"}
+            </div>
+            <div>
+              <div class="font-extrabold text-base text-white">${lvl.name}</div>
+              <div class="text-xs text-slate-300">${lvl.desc}</div>
+              <div class="text-xs font-bold text-emerald-300 mt-1">
+                ${lvl.grassCount.toLocaleString()} matas • Bono 100%: +$${lvl.completionBonus.toFixed(2)}
+              </div>
+            </div>
+          </div>
+          <button ${!unlocked ? "disabled" : ""} class="shrink-0 px-4 py-2.5 rounded-xl font-extrabold text-xs transition cursor-pointer ${
+            !unlocked
+              ? "bg-slate-800 text-slate-500 cursor-not-allowed"
+              : isCurrent
+              ? "bg-sky-500 text-slate-950"
+              : "bg-gradient-to-b from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 shadow-md"
+          }">
+            ${!unlocked ? "Bloqueado" : isCurrent ? "Reiniciar Nivel" : "Aceptar Contrato"}
+          </button>
+        `;
+
+        if (unlocked) {
+          card.querySelector("button").addEventListener("click", () => {
+            loadContractLevel(lvl.id);
+            closeModalsAndLock();
+            showToast(`Viajaste a ${lvl.name}`);
+          });
+        }
+
+        list.appendChild(card);
+      });
+
+      openModalWithCursor("modal-board");
+    }
+
+    function openUpgradesModal() {
+      updateMoneyHUD();
+      const list = document.getElementById("upgrades-list");
+      list.innerHTML = "";
+
+      UPGRADES_CONFIG.forEach((u) => {
+        const lvl = gameState.upgrades[u.id];
+        const isMax = lvl >= u.maxLevel;
+        const cost = getUpgradeCost(u);
+        const canBuy = !isMax && gameState.money >= cost;
+
+        const row = document.createElement("div");
+        row.className = "p-4 rounded-2xl bg-slate-800/90 border border-slate-700 flex items-center justify-between gap-4";
+
+        row.innerHTML = `
+          <div class="flex items-start gap-3.5">
+            <div class="w-12 h-12 rounded-2xl bg-lime-400/15 border border-lime-400/30 flex items-center justify-center text-2xl shrink-0">
+              ${u.icon}
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-extrabold text-base text-white">${u.title}</span>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-700 text-lime-300">
+                  Nivel ${lvl} / ${u.maxLevel}
+                </span>
+              </div>
+              <p class="text-xs text-slate-300 mt-0.5">${u.desc}</p>
+              <div class="text-xs font-bold text-emerald-300 mt-1">${u.getStatText(lvl)}</div>
+            </div>
+          </div>
+          <button ${!canBuy ? "disabled" : ""} class="shrink-0 px-4 py-2.5 rounded-xl font-black text-xs transition cursor-pointer ${
+            isMax
+              ? "bg-emerald-950 text-emerald-400 border border-emerald-700"
+              : canBuy
+              ? "bg-gradient-to-b from-lime-400 to-emerald-600 hover:from-lime-300 hover:to-emerald-500 text-slate-950 shadow-md"
+              : "bg-slate-700/70 text-slate-400 cursor-not-allowed"
+          }">
+            ${isMax ? "MÁXIMO" : `$${cost.toFixed(2)}`}
+          </button>
+        `;
+
+        if (canBuy) {
+          row.querySelector("button").addEventListener("click", () => {
+            gameState.money = Number((gameState.money - cost).toFixed(2));
+            gameState.upgrades[u.id]++;
+            if (u.id === "tank") gameState.fuel = 100;
+            saveGameState();
+            audio.playUpgrade();
+
+            if (u.id === "machine") {
+              rebuildFirstPersonTrimmer();
+              if (currentSceneMode === "garage") buildGarageWorkshop();
+            }
+            updateMoneyHUD();
+            updateVitalsHUD();
+            showToast(`¡${u.title} mejorado a Nivel ${gameState.upgrades[u.id]}!`);
+            openUpgradesModal();
+          });
+        }
+
+        list.appendChild(row);
+      });
+
+      openModalWithCursor("modal-upgrades");
+    }
+
+    // Eventos de UI y Ajustes
+    document.getElementById("btn-play-resume").addEventListener("click", () => {
+      audio.init();
+      audio.resume();
+      closeModalsAndLock();
+    });
+
+    document.getElementById("btn-close-board").addEventListener("click", closeModalsAndLock);
+    document.getElementById("btn-close-upgrades").addEventListener("click", closeModalsAndLock);
+
+    document.getElementById("btn-go-garage-from-modal").addEventListener("click", () => {
+      saveGameState();
+      buildGarageWorkshop();
+      closeModalsAndLock();
+      showToast("Volviste a Taller El Maestro");
+    });
+
+    document.getElementById("btn-complete-garage").addEventListener("click", () => {
+      buildGarageWorkshop();
+      closeModalsAndLock();
+    });
+
+    document.getElementById("btn-complete-next").addEventListener("click", () => {
+      if (activeLevel && activeLevel.id < LEVELS_CONFIG.length) {
+        loadContractLevel(activeLevel.id + 1);
+      }
+      closeModalsAndLock();
+    });
+
+    document.getElementById("btn-sharpen-blades").addEventListener("click", () => {
+      if (gameState.sharpness >= 100) {
+        showToast("Las cuchillas ya están al 100% de filo");
+        return;
+      }
+      if (gameState.money < 5) {
+        showToast("Necesitás $5.00 para afilar las cuchillas");
+        return;
+      }
+      gameState.money = Number((gameState.money - 5).toFixed(2));
+      gameState.sharpness = 100;
+      saveGameState();
+      audio.playUpgrade();
+      updateMoneyHUD();
+      updateVitalsHUD();
+      showToast("🗡️ Cuchillas afiladas al 100%");
+    });
+
+    document.getElementById("btn-refill-garage").addEventListener("click", () => {
+      gameState.fuel = 100;
+      saveGameState();
+      audio.playPickup();
+      updateVitalsHUD();
+      showToast("⛽ Tanque lleno al 100%");
+    });
+
+    document.querySelectorAll(".quality-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const q = btn.dataset.quality;
+        applyGraphicsQuality(q);
+        refreshSettingsUI();
+      });
+    });
+
+    document.getElementById("slider-sens").addEventListener("input", (e) => {
+      gameState.settings.sensitivity = parseFloat(e.target.value);
+      document.getElementById("lbl-sens").textContent = `${gameState.settings.sensitivity.toFixed(1)}x`;
+      saveGameState();
+    });
+
+    document.getElementById("slider-vol").addEventListener("input", (e) => {
+      const v = parseFloat(e.target.value);
+      audio.setVolume(v);
+      document.getElementById("lbl-vol").textContent = `${Math.round(v * 100)}%`;
+      saveGameState();
+    });
+
+    document.getElementById("btn-reset-save").addEventListener("click", () => {
+      localStorage.removeItem(SAVE_KEY);
+      gameState = loadGameState();
+      rebuildFirstPersonTrimmer();
+      updateMoneyHUD();
+      updateVitalsHUD();
+      refreshSettingsUI();
+      buildGarageWorkshop();
+      showToast("Progreso reiniciado");
+    });
+
+    function refreshSettingsUI() {
+      document.querySelectorAll(".quality-btn").forEach((btn) => {
+        if (btn.dataset.quality === gameState.settings.quality) {
+          btn.className = "quality-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-lime-400 text-slate-950 border border-lime-300 cursor-pointer";
+        } else {
+          btn.className = "quality-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700 cursor-pointer";
+        }
+      });
+      document.getElementById("slider-sens").value = gameState.settings.sensitivity;
+      document.getElementById("lbl-sens").textContent = `${gameState.settings.sensitivity.toFixed(1)}x`;
+      document.getElementById("slider-vol").value = gameState.settings.volume;
+      document.getElementById("lbl-vol").textContent = `${Math.round(gameState.settings.volume * 100)}%`;
+      document.getElementById("hud-radio-label").textContent = gameState.settings.radioOn
+        ? "Radio Taller: ON"
+        : "Radio Taller: OFF";
+    }
+
+    // -------------------------------------------------------------------------
+    // 12. BUCLE PRINCIPAL DE FÍSICA, ANIMACIONES Y RENDERIZADO (60+ FPS)
+    // -------------------------------------------------------------------------
+    let lastFrameTime = performance.now();
+
+    function updatePlayerPhysics(dt) {
+      if (!isPointerLocked) return;
+
+      let forward = 0;
+      let right = 0;
+      if (keys["KeyW"] || keys["ArrowUp"]) forward += 1;
+      if (keys["KeyS"] || keys["ArrowDown"]) forward -= 1;
+      if (keys["KeyD"] || keys["ArrowRight"]) right += 1;
+      if (keys["KeyA"] || keys["ArrowLeft"]) right -= 1;
+
+      const mag = Math.hypot(forward, right);
+      if (mag > 0) {
+        forward /= mag;
+        right /= mag;
+      }
+
+      const sprinting = !!(keys["ShiftLeft"] || keys["ShiftRight"]);
+      let speed = getBaseMoveSpeed() * (sprinting ? 1.42 : 1.0);
+      if (isCuttingNow) speed *= getCuttingSlowdown();
+
+      const sinY = Math.sin(player.yaw);
+      const cosY = Math.cos(player.yaw);
+      const vx = (-sinY * forward + cosY * right) * speed;
+      const vz = (-cosY * forward - sinY * right) * speed;
+
+      const nextX = Math.max(yardBounds.minX, Math.min(yardBounds.maxX, player.pos.x + vx * dt));
+      const nextZ = Math.max(yardBounds.minZ, Math.min(yardBounds.maxZ, player.pos.z + vz * dt));
+
+      let blockX = false;
+      let blockZ = false;
+      for (const obs of solidObstacles) {
+        if (nextX >= obs.minX && nextX <= obs.maxX && player.pos.z >= obs.minZ && player.pos.z <= obs.maxZ) blockX = true;
+        if (player.pos.x >= obs.minX && player.pos.x <= obs.maxX && nextZ >= obs.minZ && nextZ <= obs.maxZ) blockZ = true;
+      }
+      if (!blockX) player.pos.x = nextX;
+      if (!blockZ) player.pos.z = nextZ;
+
+      // Salto y gravedad
+      player.velY -= 15.5 * dt;
+      player.pos.y += player.velY * dt;
+      if (player.pos.y <= 1.72) {
+        player.pos.y = 1.72;
+        player.velY = 0;
+        player.onGround = true;
+      }
+
+      // Cabeceo natural al caminar
+      if (mag > 0 && player.onGround) {
+        player.bobTimer += dt * (sprinting ? 13 : 9.2);
+      } else {
+        player.bobTimer += dt * 1.5;
+      }
+      const bobY = mag > 0 && player.onGround ? Math.sin(player.bobTimer) * 0.042 : Math.sin(player.bobTimer) * 0.005;
+
+      camera.position.set(player.pos.x, player.pos.y + bobY, player.pos.z);
+      camera.rotation.y = player.yaw;
+      camera.rotation.x = player.pitch;
+
+      // Animaciones de la desmalezadora 3D en primera persona
+      const rpm = getBladeRPM(isThrottling);
+      if (bladeRotorGroup) bladeRotorGroup.rotation.y += rpm * dt;
+      if (secondRotorGroup) secondRotorGroup.rotation.y -= rpm * 1.15 * dt;
+
+      if (bladeBlurDisc) {
+        bladeBlurDisc.material.opacity = isThrottling ? 0.34 : 0.12;
+      }
+      if (throttleTriggerMesh) {
+        throttleTriggerMesh.rotation.x = isThrottling ? 0.38 : 0.0;
+      }
+      if (fuelLiquidMesh) {
+        const ratio = Math.max(0.05, gameState.fuel / 100);
+        fuelLiquidMesh.scale.y = ratio;
+      }
+
+      const jitter = (isCuttingNow || isThrottling) ? (Math.random() - 0.5) * 0.007 : 0;
+      toolGroup.position.set(
+        Math.cos(player.bobTimer * 0.5) * 0.009 + jitter,
+        Math.sin(player.bobTimer) * 0.011 + jitter,
+        isThrottling ? -0.025 : 0
+      );
+    }
+
+    let vitalsTick = 0;
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+
+      updatePlayerPhysics(dt);
+      updateInteractiveRaycast();
+      processCuttingAndHazards(dt);
+      updateParticles(dt);
+
+      if (currentSceneMode === "house" && !levelCompletedTriggered && isPointerLocked) {
+        levelStats.elapsedTime += dt;
+        vitalsTick += dt;
+        if (vitalsTick >= 0.25) {
+          vitalsTick = 0;
+          updateVitalsHUD();
+          updateQuestsHUD();
+        }
+      }
+
+      // Animación del agua y reloj del taller
+      if (waterMesh) {
+        waterMesh.position.y += Math.sin(now * 0.003) * 0.0003;
+      }
+      if (clockSecondHand && clockMinuteHand) {
+        const d = new Date();
+        const secAngle = (d.getSeconds() / 60) * Math.PI * 2;
+        const minAngle = ((d.getMinutes() + d.getSeconds() / 60) / 60) * Math.PI * 2;
+        clockSecondHand.rotation.z = secAngle;
+        clockMinuteHand.rotation.z = minAngle;
+      }
+      if (workbenchDisplayTrimmer) {
+        workbenchDisplayTrimmer.rotation.y += dt * 0.45;
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      applyGraphicsQuality(gameState.settings.quality);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.onload = function () {
+      applyGraphicsQuality(gameState.settings.quality);
+      refreshSettingsUI();
+      rebuildFirstPersonTrimmer();
+      updateMoneyHUD();
+      updateVitalsHUD();
+      buildGarageWorkshop();
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>
